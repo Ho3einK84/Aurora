@@ -1223,6 +1223,63 @@ html[dir="rtl"] .gradient-text {
     background: #2563eb;
   }
 
+  /* Smart service & quota forecast micro-card */
+  .forecast-box .forecast-icon {
+    color: color-mix(in oklch, var(--color-base-content) 60%, transparent);
+  }
+  .forecast-box.is-safe {
+    border-color: color-mix(in oklch, var(--color-success) 26%, transparent);
+    background: color-mix(in oklch, var(--color-success) 7%, color-mix(in oklch, var(--color-base-200) 70%, transparent));
+  }
+  .forecast-box.is-safe .forecast-icon {
+    color: var(--color-success);
+  }
+  .forecast-box.is-warn {
+    border-color: color-mix(in oklch, var(--color-warning) 30%, transparent);
+    background: color-mix(in oklch, var(--color-warning) 8%, color-mix(in oklch, var(--color-base-200) 70%, transparent));
+  }
+  .forecast-box.is-warn .forecast-icon {
+    color: var(--color-warning);
+  }
+  .forecast-box.is-err {
+    border-color: color-mix(in oklch, var(--color-error) 32%, transparent);
+    background: color-mix(in oklch, var(--color-error) 8.5%, color-mix(in oklch, var(--color-base-200) 70%, transparent));
+  }
+  .forecast-box.is-err .forecast-icon {
+    color: var(--color-error);
+  }
+  .forecast-box.is-info {
+    border-color: color-mix(in oklch, var(--color-info) 26%, transparent);
+    background: color-mix(in oklch, var(--color-info) 7%, color-mix(in oklch, var(--color-base-200) 70%, transparent));
+  }
+  .forecast-box.is-info .forecast-icon {
+    color: var(--color-info);
+  }
+  [data-theme="auroralight"] .forecast-box.is-safe {
+    background: color-mix(in oklch, var(--color-success) 7%, white 90%);
+  }
+  [data-theme="auroralight"] .forecast-box.is-warn {
+    background: color-mix(in oklch, var(--color-warning) 9%, white 90%);
+  }
+  [data-theme="auroralight"] .forecast-box.is-err {
+    background: color-mix(in oklch, var(--color-error) 8%, white 90%);
+  }
+  [data-theme="auroralight"] .forecast-box.is-info {
+    background: color-mix(in oklch, var(--color-info) 7%, white 90%);
+  }
+  [data-theme="rebecca"] .forecast-box.is-safe {
+    background: color-mix(in oklch, var(--color-success) 9%, #1b1b1b);
+  }
+  [data-theme="rebecca"] .forecast-box.is-warn {
+    background: color-mix(in oklch, var(--color-warning) 10%, #1b1b1b);
+  }
+  [data-theme="rebecca"] .forecast-box.is-err {
+    background: color-mix(in oklch, var(--color-error) 10%, #1b1b1b);
+  }
+  [data-theme="rebecca"] .forecast-box.is-info {
+    background: color-mix(in oklch, var(--color-info) 9%, #1b1b1b);
+  }
+
   /* Toast */
   .toast-pill {
     transform: translateX(-50%);

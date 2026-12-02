@@ -7,10 +7,23 @@
    every 5 minutes while the tab is visible.
    =========================================================================== */
 
-import { num, hasValue, fmtBytes, fmtBytesStr, escapeHtml, escapeAttr } from "./format.js";
-import { locNum, locPct, fmtDayMonth, fmtClock, fmtDaysUnit } from "./i18n.js";
+import { num, fmtBytes, fmtBytesStr, escapeHtml, escapeAttr } from "./format.js";
+import { locNum, locPct, fmtDayMonth, fmtClock, fmtDaysUnit, fmtHoursUnit } from "./i18n.js";
 import { $, $$, setHidden } from "./ui.js";
 import { storeGet, storeSet } from "./store.js";
+import {
+    DAY_MS,
+    HOUR_MS,
+    dateOf,
+    usageValOf,
+    trimPreCreationZeros,
+    trimCycleZeros,
+    computeEffectiveDays,
+    computeServiceForecast,
+    calendarDaysBetween,
+} from "./lifecycle.js";
+
+export { dateOf, usageValOf, trimPreCreationZeros };
 
 const CACHE_KEY = "aurora_usage";
 const REFRESH_MS = 5 * 60 * 1000;
@@ -70,68 +83,37 @@ function parseUsageFromHtml(html) {
     return null;
 }
 
-export const dateOf = (r) => {
-    const raw = r && (r.date || r.hour || r.time || r.timestamp || r.day || r.t);
-    if (raw == null) return new Date(NaN);
-    if (typeof raw === "number") return new Date(raw < 1e12 ? raw * 1000 : raw);
-    const s = String(raw).trim();
-    if (/^\d+$/.test(s)) {
-        const n = Number(s);
-        return new Date(n < 1e12 ? n * 1000 : n);
-    }
-    // Date-only ISO strings ("YYYY-MM-DD") parse as UTC midnight by default,
-    // which shifts every bar back a day in UTC-negative timezones. Anchor at local noon.
-    const ymd = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
-    if (ymd) {
-        return new Date(Number(ymd[1]), Number(ymd[2]) - 1, Number(ymd[3]), 12, 0, 0);
-    }
-    return new Date(s);
-};
-
-export function usageValOf(r) {
-    if (r == null) return 0;
-    const direct = r.used_traffic != null ? r.used_traffic
-        : r.used != null ? r.used
-        : r.value != null ? r.value
-        : r.bytes != null ? r.bytes
-        : r.total;
-    if (direct != null) return num(direct);
-    if (r.uplink != null || r.downlink != null) return num(r.uplink) + num(r.downlink);
-    return 0;
-}
-
-/**
- * Strip leading zero-traffic days that predate account creation (`createdAtRaw`)
- * so daily averages and 7-day depletion forecasts aren't diluted by Rebecca's
- * 90-day zero-padded history window on newly created accounts.
- */
-export function trimPreCreationZeros(rows, createdAtRaw) {
-    if (!Array.isArray(rows) || !rows.length || !createdAtRaw) return rows || [];
-    const raw = String(createdAtRaw).trim();
-    if (!raw) return rows;
-    let cd = null;
-    if (/^\d+$/.test(raw)) {
-        const sec = num(raw);
-        if (sec > 0) cd = new Date(sec < 1e12 ? sec * 1000 : sec);
-    } else {
-        cd = new Date(raw.endsWith("Z") || /[+-]\d{2}:?\d{2}$/.test(raw) ? raw : raw + "Z");
-    }
-    if (!cd || isNaN(cd.getTime())) return rows;
-    const createdDayStart = new Date(cd.getFullYear(), cd.getMonth(), cd.getDate()).getTime();
-    let firstIdx = 0;
-    while (firstIdx < rows.length - 1) {
-        if (usageValOf(rows[firstIdx]) > 0) break;
-        const rd = dateOf(rows[firstIdx]);
-        if (!isNaN(rd.getTime())) {
-            const rowDayStart = new Date(rd.getFullYear(), rd.getMonth(), rd.getDate()).getTime();
-            if (rowDayStart >= createdDayStart) break;
-        }
-        firstIdx++;
-    }
-    return firstIdx > 0 ? rows.slice(firstIdx) : rows;
-}
-
 /* --------------------------------------------------------------- module */
+
+function buildUsageUrl(baseUrl, startIso, endIso) {
+    try {
+        const u = new URL(baseUrl, location.href);
+        if (startIso) u.searchParams.set("start", startIso);
+        if (endIso) u.searchParams.set("end", endIso);
+        else u.searchParams.delete("end");
+        return u.origin === location.origin ? (u.pathname + u.search) : u.toString();
+    } catch (_) {
+        const clean = String(baseUrl || "").split("?")[0];
+        const qs = [];
+        if (startIso) qs.push(`start=${encodeURIComponent(startIso)}`);
+        if (endIso) qs.push(`end=${encodeURIComponent(endIso)}`);
+        return qs.length ? `${clean}?${qs.join("&")}` : clean;
+    }
+}
+
+function utcDayBounds(dateObj) {
+    const y = dateObj.getUTCFullYear();
+    const m = String(dateObj.getUTCMonth() + 1).padStart(2, "0");
+    const d = String(dateObj.getUTCDate()).padStart(2, "0");
+    return {
+        start: `${y}-${m}-${d}T00:00:00Z`,
+        end: `${y}-${m}-${d}T23:59:59Z`,
+    };
+}
+
+function fillTemplate(tpl, vars) {
+    return String(tpl || "").replace(/\{(\w+)\}/g, (_, k) => (vars[k] != null ? vars[k] : ""));
+}
 
 /**
  * Mount the usage dashboard. `deps`:
@@ -155,6 +137,54 @@ export function mountUsage(deps) {
     let chartHideTimer = 0;
     let lastChartWidth = 0;
 
+    async function fetchRollingHourly(baseUrl) {
+        try {
+            const nowMs = Date.now();
+            const now = new Date(nowMs);
+            const days = [utcDayBounds(now)];
+            if (now.getUTCHours() < 23) {
+                days.unshift(utcDayBounds(new Date(nowMs - DAY_MS)));
+            }
+            const results = await Promise.allSettled(
+                days.map(async (b) => {
+                    const r = await fetch(buildUsageUrl(baseUrl, b.start, b.end), {
+                        cache: "no-store",
+                        credentials: "same-origin",
+                        headers: { Accept: "application/json" },
+                    });
+                    if (!r.ok) return null;
+                    return r.json();
+                })
+            );
+            const byTs = new Map();
+            for (const res of results) {
+                if (res.status !== "fulfilled" || !res.value) continue;
+                const rows = pickHourlyUsage(res.value);
+                if (!rows) continue;
+                for (const row of rows) {
+                    const ts = dateOf(row).getTime();
+                    if (isNaN(ts) || ts > nowMs) continue;
+                    byTs.set(ts, row);
+                }
+            }
+            if (!byTs.size) return null;
+            return [...byTs.entries()]
+                .sort((a, b) => a[0] - b[0])
+                .map((e) => e[1])
+                .slice(-24);
+        } catch (_) {
+            return null;
+        }
+    }
+
+    function notifyData() {
+        if (typeof deps.onData === "function") {
+            try {
+                deps.onData({ daily: history, hourly });
+            } catch (_) {}
+        }
+    }
+
     async function load() {
         if (!ctx.usageUrl) return;
         try {
@@ -166,25 +196,31 @@ export function mountUsage(deps) {
                     ? baseUrl
                     : `${baseUrl}${sep}start=${encodeURIComponent(startIso)}`;
             };
-            const primaryUrl = withStart(ctx.usageUrl);
-            let candidates = [primaryUrl];
+            const primaryBase = ctx.usageUrl;
+            const primaryUrl = withStart(primaryBase);
+            let candidates = [{ base: primaryBase, url: primaryUrl }];
             try {
                 if (/^https?:$/i.test(location.protocol) && new URL(primaryUrl, location.href).origin !== location.origin) {
                     const localUsage = (location.origin + location.pathname).replace(/\/+$/, "") + "/usage";
-                    candidates = [withStart(localUsage), primaryUrl];
+                    candidates = [
+                        { base: localUsage, url: withStart(localUsage) },
+                        { base: primaryBase, url: primaryUrl },
+                    ];
                 }
             } catch (_) {}
 
             let res = null;
-            for (const fetchUrl of candidates) {
+            let workingBase = primaryBase;
+            for (const cand of candidates) {
                 try {
-                    const attempt = await fetch(fetchUrl, {
+                    const attempt = await fetch(cand.url, {
                         cache: "no-store",
                         credentials: "same-origin",
                         headers: { Accept: "application/json" },
                     });
                     if (attempt.ok) {
                         res = attempt;
+                        workingBase = cand.base;
                         break;
                     }
                 } catch (_) {}
@@ -208,14 +244,21 @@ export function mountUsage(deps) {
             }
             if (arr) {
                 history = arr;
-                hourly = pickHourlyUsage(parsed);
+                let hRows = pickHourlyUsage(parsed);
+                // Rebecca 1.8.0 only emits `hourly_usages` when `start` & `end` share the same UTC date.
+                if (!hRows && ctype.includes("application/json")) {
+                    hRows = await fetchRollingHourly(workingBase);
+                }
+                hourly = hRows;
                 nodes = pickNodeUsage(parsed);
                 updatedAt = Date.now();
                 stale = false;
                 storeSet(cacheKey, JSON.stringify({ ts: updatedAt, data: arr, hourly, nodes }), { noCookie: true });
+                notifyData();
                 return;
             }
             history = [];
+            notifyData();
         } catch (_) {
             // Network/parse failure → fall back to the last cached payload.
             try {
@@ -226,6 +269,7 @@ export function mountUsage(deps) {
                     nodes = cached.nodes || null;
                     updatedAt = cached.ts || 0;
                     stale = true;
+                    notifyData();
                 }
             } catch (_) { /* no cache — stay hidden */ }
         }
@@ -280,8 +324,9 @@ export function mountUsage(deps) {
             setHidden(box, true);
             return;
         }
-        const activeRows = isHourly ? rows : trimPreCreationZeros(rows, ctx.createdAt);
-        const avgBytes = totalBytes / Math.max(1, activeRows.length);
+        const activeRows = isHourly ? rows : trimCycleZeros(rows, ctx);
+        const avgDenom = isHourly ? Math.max(1, activeRows.length) : computeEffectiveDays(rows, ctx);
+        const avgBytes = totalBytes / Math.max(1, avgDenom);
         const peakBytes = Math.max(0, ...rows.map(usageValOf));
         const items = [
             [t("total"), fmtBytesStr(totalBytes, lang())],
@@ -513,41 +558,137 @@ export function mountUsage(deps) {
         });
     }
 
-    /** Project when the data limit will be hit from the recent daily average. */
+    function fmtRateStr(bytesPerDay, lg) {
+        const s = fmtBytesStr(bytesPerDay, lg);
+        return lg === "fa" ? `${s} ${t("per_day")}` : `${s}${t("per_day")}`;
+    }
+
+    function fmtTargetDateSpan(targetDate, nowMs, lg) {
+        const diffMs = Math.max(0, targetDate.getTime() - nowMs);
+        if (diffMs < HOUR_MS) {
+            return {
+                date: `${t("today")} ${fmtClock(targetDate, lg)}`,
+                span: t("under_hour"),
+            };
+        }
+        if (diffMs < DAY_MS) {
+            const hrs = Math.max(1, Math.round(diffMs / HOUR_MS));
+            if (hrs < 24) {
+                const cal = calendarDaysBetween(nowMs, targetDate);
+                const dayPart = cal === 0 ? t("today") : cal === 1 ? t("tomorrow") : fmtDayMonth(targetDate, lg);
+                return {
+                    date: `${dayPart} ${fmtClock(targetDate, lg)}`,
+                    span: `${locNum(hrs, lg)} ${fmtHoursUnit(hrs, lg)}`,
+                };
+            }
+        }
+        const calDays = Math.max(1, calendarDaysBetween(nowMs, targetDate));
+        return {
+            date: fmtDayMonth(targetDate, lg),
+            span: `${locNum(calDays, lg)} ${fmtDaysUnit(calDays, lg)}`,
+        };
+    }
+
+    /** Multi-factor service & quota forecast (burn rate + reset cycle + expiry + next plan). */
     function renderForecast() {
         const box = $("#usage-forecast");
-        const limit = ctx.dataLimit;
-        const unlimited = !hasValue(ctx.limitRaw) || limit <= 0;
-        const remaining = limit - ctx.usedTraffic;
-        const inactive = getState() !== "active";
-        if (unlimited || remaining <= 0 || inactive || !history || !history.length) {
-            setHidden(box, true);
-            return;
-        }
-        const sorted = history.slice().sort((a, b) => {
-            const ta = dateOf(a).getTime();
-            const tb = dateOf(b).getTime();
-            return (isNaN(ta) ? 0 : ta) - (isNaN(tb) ? 0 : tb);
+        if (!box) return;
+        const nowMs = Date.now();
+        const fc = computeServiceForecast(ctx, {
+            state: getState(),
+            dailyRows: history,
+            hourlyRows: hourly,
+            nowMs,
         });
-        const recent = trimPreCreationZeros(sorted, ctx.createdAt).slice(-7);
-        const avg = recent.reduce((s, r) => s + usageValOf(r), 0) / (recent.length || 1);
-        if (avg <= 0) {
+        if (!fc) {
             setHidden(box, true);
             return;
         }
-        const daysLeft = remaining / avg;
-        const cappedDays = Math.min(daysLeft, 36500);
-        const depleteAt = new Date(Date.now() + cappedDays * 86400000);
-        const expiresFirst = hasValue(ctx.expireRaw) && ctx.expire * 1000 <= depleteAt.getTime();
-        if (!expiresFirst && (daysLeft > 3650 || isNaN(depleteAt.getTime()))) {
-            setHidden(box, true);
-            return;
+
+        const lg = lang();
+        const rateStr = fmtRateStr(fc.rateBytesPerDay, lg);
+        let icon = "ph-hourglass-medium";
+        let toneCls = "";
+        let titleHtml = "";
+        const subParts = [];
+
+        if (fc.kind === "reset_imminent") {
+            icon = "ph-arrows-clockwise";
+            toneCls = "is-safe";
+            titleHtml = escapeHtml(t("forecast_reset_imminent"));
+            subParts.push(fillTemplate(t("forecast_sub_rate_only"), { rate: rateStr }));
+        } else if (fc.kind === "safe_until_reset") {
+            icon = "ph-check-circle";
+            toneCls = "is-safe";
+            const resetDateStr = fmtDayMonth(fc.resetAt, lg);
+            titleHtml = fillTemplate(escapeHtml(t("forecast_safe_reset")), {
+                date: `<strong class="font-semibold text-base-content">${escapeHtml(resetDateStr)}</strong>`,
+            });
+            subParts.push(fillTemplate(t("forecast_sub_spare_reset"), {
+                rate: rateStr,
+                spare: fmtBytesStr(fc.spareBytes, lg),
+            }));
+            if (fc.expireAt) {
+                subParts.push(fillTemplate(t("forecast_sub_expire_note"), {
+                    date: fmtDayMonth(fc.expireAt, lg),
+                }));
+            }
+        } else if (fc.kind === "deplete_before_reset") {
+            icon = "ph-warning-circle";
+            toneCls = fc.tone === "error" ? "is-err" : "is-warn";
+            const ds = fmtTargetDateSpan(fc.depleteAt, nowMs, lg);
+            titleHtml = fillTemplate(escapeHtml(t("forecast_deplete_before_reset")), {
+                date: `<strong class="font-semibold text-base-content">${escapeHtml(ds.date)}</strong>`,
+                span: escapeHtml(ds.span),
+            });
+            subParts.push(fillTemplate(t("forecast_sub_budget_reset"), {
+                rate: rateStr,
+                budget: fmtRateStr(fc.safeDailyBudget, lg),
+                resetDate: fmtDayMonth(fc.resetAt, lg),
+            }));
+        } else if (fc.kind === "expire_before_deplete") {
+            icon = "ph-calendar-blank";
+            toneCls = fc.tone === "warning" ? "is-warn" : "is-info";
+            const ds = fmtTargetDateSpan(fc.expireAt, nowMs, lg);
+            titleHtml = fillTemplate(escapeHtml(t("forecast_expire_date")), {
+                date: `<strong class="font-semibold text-base-content">${escapeHtml(ds.date)}</strong>`,
+                span: escapeHtml(ds.span),
+            });
+            subParts.push(fillTemplate(t("forecast_sub_spare_expire"), {
+                rate: rateStr,
+                spare: fmtBytesStr(fc.spareBytes, lg),
+            }));
+            if (fc.hasNextPlan) subParts.push(t("forecast_sub_next_plan"));
+        } else if (fc.kind === "deplete_at") {
+            icon = fc.tone === "error" || fc.tone === "warning" ? "ph-warning-circle" : "ph-hourglass-medium";
+            toneCls = fc.tone === "error" ? "is-err" : fc.tone === "warning" ? "is-warn" : "";
+            const ds = fmtTargetDateSpan(fc.depleteAt, nowMs, lg);
+            titleHtml = fillTemplate(escapeHtml(t("forecast_deplete_date")), {
+                date: `<strong class="font-semibold text-base-content">${escapeHtml(ds.date)}</strong>`,
+                span: escapeHtml(ds.span),
+            });
+            if (fc.safeDailyBudget != null) {
+                subParts.push(fillTemplate(t("forecast_sub_budget_expire"), {
+                    rate: rateStr,
+                    budget: fmtRateStr(fc.safeDailyBudget, lg),
+                }));
+            } else {
+                subParts.push(fillTemplate(t("forecast_sub_rate_only"), { rate: rateStr }));
+            }
+            if (fc.hasNextPlan) subParts.push(t("forecast_sub_next_plan"));
         }
-        const days = Math.max(0, Math.ceil(daysLeft));
-        $("#usage-forecast-text").innerHTML = expiresFirst
-            ? escapeHtml(t("forecast_expire_first"))
-            : `${escapeHtml(t("forecast_deplete"))} <strong class="text-base-content/85">${escapeHtml(fmtDayMonth(depleteAt, lang()))}</strong>` +
-              ` · ${locNum(days, lang())} ${escapeHtml(fmtDaysUnit(days, lang()))}`;
+
+        box.className = `forecast-box sub-tile flex items-start gap-2.5 rounded-xl px-3 py-2.5 text-[12px] ${toneCls}`.trim();
+        const iconEl = $("#usage-forecast-icon");
+        if (iconEl) iconEl.className = `ph ${icon} forecast-icon mt-0.5 shrink-0 text-base`;
+        const textEl = $("#usage-forecast-text");
+        if (textEl) textEl.innerHTML = titleHtml;
+        const subEl = $("#usage-forecast-sub");
+        if (subEl) {
+            const subText = subParts.filter(Boolean).join(" · ");
+            subEl.textContent = subText;
+            setHidden(subEl, !subText);
+        }
         setHidden(box, false);
     }
 

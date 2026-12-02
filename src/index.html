@@ -453,8 +453,9 @@
                         <span data-i18n="reset">Quota reset</span>
                         <span id="reset-label" class="badge badge-sm badge-accent badge-soft font-medium"></span>
                     </span>
-                    <span class="flex items-center gap-1.5 text-[11px] text-base-content/60">
+                    <span class="flex flex-wrap items-center gap-1.5 text-[11px] text-base-content/60">
                         <span data-i18n="resets_in">next in</span>
+                        <span id="reset-date" hidden class="font-semibold text-base-content/80"></span>
                         <span id="reset-countdown" class="rounded-md bg-base-content/[0.06] px-2 py-0.5 font-semibold tabular-nums text-base-content/85"></span>
                     </span>
                 </div>
@@ -502,10 +503,13 @@
                             <div class="aurora-skeleton" style="height:7.75rem"></div>
                         </div>
                         <div id="usage-summary" hidden class="sub-tile grid grid-cols-3 divide-x divide-base-content/10 rtl:divide-x-reverse rounded-xl py-2.5 text-center sm:py-3"></div>
-                        <p id="usage-forecast" hidden class="flex items-center gap-2 text-[12px] text-base-content/70">
-                            <i class="ph ph-hourglass-medium shrink-0 text-base text-base-content/55"></i>
-                            <span id="usage-forecast-text"></span>
-                        </p>
+                        <div id="usage-forecast" hidden class="forecast-box sub-tile flex items-start gap-2.5 rounded-xl px-3 py-2.5 text-[12px]">
+                            <i id="usage-forecast-icon" class="ph ph-hourglass-medium forecast-icon mt-0.5 shrink-0 text-base"></i>
+                            <div class="min-w-0 flex-1 space-y-0.5 leading-snug">
+                                <p id="usage-forecast-text" class="font-medium text-base-content/85"></p>
+                                <p id="usage-forecast-sub" hidden class="text-[11px] tabular-nums text-base-content/60"></p>
+                            </div>
+                        </div>
                         <div id="usage-alert" hidden class="rounded-xl px-3 py-2 text-[12px] font-medium"></div>
                         <div id="usage-nodes" hidden class="space-y-2"></div>
                         <p id="usage-updated" hidden class="text-end text-[10px] text-base-content/50"></p>

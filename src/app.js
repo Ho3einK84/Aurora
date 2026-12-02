@@ -6,8 +6,9 @@
    and base64-injected at runtime so pongo2 never parses this source.
    =========================================================================== */
 
-import { I18N, locNum, locPct, fmtDate, fmtRelative, fmtDaysUnit, fmtHoursUnit } from "./i18n.js";
+import { I18N, locNum, locPct, fmtDate, fmtDayMonth, fmtRelative, fmtDaysUnit, fmtHoursUnit } from "./i18n.js";
 import { num, hasValue, clamp, fmtBytes, fmtBytesStr, escapeHtml, escapeAttr } from "./format.js";
+import { parsePanelDate, computeNextReset } from "./lifecycle.js";
 import { storeGet, storeSet } from "./store.js";
 import {
     $, $$, setHidden, copyText, toast, flashCopied, flashCopyIcon,
@@ -223,6 +224,7 @@ let cardAnimated = false;
 let configsView = null;
 let appsView = null;
 let usageView = null;
+let usageSnapshot = { daily: null, hourly: null };
 let vpnView = null;
 let pushView = null;
 
@@ -825,36 +827,18 @@ function renderNextPlan() {
 
 let resetTimer = null;
 
-function nextResetDate(strategy) {
-    const d = new Date();
-    d.setHours(0, 0, 0, 0);
-    switch (strategy) {
-        case "day":
-            d.setDate(d.getDate() + 1);
-            return d;
-        case "week": {
-            const day = d.getDay(); // 0 Sun .. 6 Sat → next Monday
-            d.setDate(d.getDate() + (((8 - (day === 0 ? 7 : day)) % 7) || 7));
-            return d;
-        }
-        case "month":
-            d.setMonth(d.getMonth() + 1, 1);
-            return d;
-        case "year":
-            d.setFullYear(d.getFullYear() + 1, 0, 1);
-            return d;
-        default:
-            return null;
-    }
-}
-
 function renderReset() {
     const row = $("#reset-row");
     clearInterval(resetTimer);
     const unlimited = !hasValue(CTX.limitRaw) || CTX.dataLimit <= 0;
     const strategy = CTX.resetStrategy;
-    let target = nextResetDate(strategy);
-    if (unlimited || !target || STATE === "expired" || STATE === "disabled") {
+    const resolveInfo = () => computeNextReset(CTX, {
+        dailyRows: usageSnapshot.daily,
+        hourlyRows: usageSnapshot.hourly,
+        nowMs: Date.now(),
+    });
+    let info = resolveInfo();
+    if (unlimited || !info || !info.target || STATE === "expired" || STATE === "disabled") {
         setHidden(row, true);
         return;
     }
@@ -862,16 +846,22 @@ function renderReset() {
     $("#reset-label").textContent = t("reset_" + strategy);
 
     const out = $("#reset-countdown");
+    const dateEl = $("#reset-date");
     const tick = () => {
         try {
-            let diff = target.getTime() - Date.now();
+            let diff = info.target.getTime() - Date.now();
             if (diff <= -60_000) {
-                target = nextResetDate(strategy) || target;
-                diff = target.getTime() - Date.now();
+                info = resolveInfo() || info;
+                diff = info.target.getTime() - Date.now();
             }
-            if (diff <= 0) {
+            if (info.pendingWorker || diff <= 0) {
+                if (dateEl) setHidden(dateEl, true);
                 out.textContent = t("soon");
                 return;
+            }
+            if (dateEl) {
+                dateEl.textContent = fmtDayMonth(info.target, lang);
+                setHidden(dateEl, false);
             }
             const dd = Math.floor(diff / 86400000); diff -= dd * 86400000;
             const hh = Math.floor(diff / 3600000); diff -= hh * 3600000;
@@ -1244,25 +1234,6 @@ function renderOnlineBadge() {
 
 /* --------------------------------------------------------- user details */
 
-/**
- * Parse the panel's `user.online_at` / `user.created_at` payloads — they may
- * arrive as an ISO string, an ISO with a trailing "Z", or a unix-seconds
- * integer. Anything we can't parse is silently treated as "not set" so an
- * older panel never throws here.
- */
-function parsePanelDate(raw) {
-    if (!raw) return null;
-    const s = String(raw).trim();
-    if (!s) return null;
-    // Pure digits → unix seconds (Rebecca's `online_at` for "never" is 0).
-    if (/^\d+$/.test(s)) {
-        const sec = num(s);
-        return sec > 0 ? new Date(sec * 1000) : null;
-    }
-    const d = new Date(s.endsWith("Z") || /[+-]\d{2}:?\d{2}$/.test(s) ? s : s + "Z");
-    return isNaN(d) ? null : d;
-}
-
 /** "Last online" / "Member since" / "Device limit" / "Lifetime used" grid. */
 function renderUserDetails() {
     const row = $("#user-details");
@@ -1403,7 +1374,16 @@ async function init() {
         const mountUsageOnce = () => {
             if (usageView) return;
             try {
-                usageView = mountUsage({ ctx: CTX, state: () => STATE, t, lang: () => lang });
+                usageView = mountUsage({
+                    ctx: CTX,
+                    state: () => STATE,
+                    t,
+                    lang: () => lang,
+                    onData: (snap) => {
+                        usageSnapshot = snap || { daily: null, hourly: null };
+                        renderReset();
+                    },
+                });
                 usageView.start();
             } catch (err) { console.error("[aurora] usage failed:", err); }
         };

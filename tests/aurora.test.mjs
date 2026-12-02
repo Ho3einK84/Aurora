@@ -21,6 +21,15 @@ import {
     isOvpnLink, isWgLink, isAwgLink, profileLabel, ovpnLabel, mergeProfiles,
 } from "../src/vpn.js";
 import { dateOf, usageValOf, trimPreCreationZeros } from "../src/usage.js";
+import {
+    computeNextReset,
+    trimCycleZeros,
+    computeBurnRate,
+    computeEffectiveDays,
+    computeServiceForecast,
+    calendarDaysBetween,
+    DAY_MS,
+} from "../src/lifecycle.js";
 import { importUrl } from "../src/apps.js";
 import { qrSvg } from "../src/qr.js";
 
@@ -170,6 +179,229 @@ test("usage.js — dateOf anchors YYYY-MM-DD at local noon and trimPreCreationZe
     const trimmed = trimPreCreationZeros(padded, "2026-11-26T18:31:22Z");
     assert.equal(trimmed.length, 1);
     assert.equal(usageValOf(trimmed[0]), 174_000_000);
+});
+
+test("lifecycle.js — computeNextReset matches Rebecca 30-day rolling cycle (ho3ein, periodic & manual resets)", () => {
+    const GiB = 1024 ** 3;
+
+    // 1. Exact ho3ein case: created 2026-11-20T11:50:32Z, 0 prior resets
+    const ho3einCtx = {
+        resetStrategy: "month",
+        createdAt: "2026-11-20T11:50:32Z",
+        dataLimit: 100 * GiB,
+        limitRaw: String(100 * GiB),
+        usedTraffic: 38_524_779_398,
+        lifetimeUsed: 38_524_779_398,
+    };
+    const expectedHo3einReset = Date.parse("2026-12-20T11:50:32Z");
+
+    // On Nov 30: MUST target Dec 20 (NOT Dec 1!)
+    const onNov30 = computeNextReset(ho3einCtx, { nowMs: Date.parse("2026-11-30T12:00:00Z") });
+    assert.equal(onNov30.target.getTime(), expectedHo3einReset);
+    assert.equal(onNov30.pendingWorker, false);
+
+    // On Dec 2: MUST still target Dec 20 (NOT Jan 1!)
+    const onDec2 = computeNextReset(ho3einCtx, { nowMs: Date.parse("2026-12-02T12:42:46Z") });
+    assert.equal(onDec2.target.getTime(), expectedHo3einReset);
+    assert.equal(onDec2.pendingWorker, false);
+
+    // 30 minutes past due (waiting for Rebecca's 1h worker): pendingWorker = true ("soon")
+    const pending = computeNextReset(ho3einCtx, { nowMs: expectedHo3einReset + 30 * 60_000 });
+    assert.equal(pending.pendingWorker, true);
+
+    // 2. Periodic reset user (h_saraf): created Oct 25 15:40:21Z, reset Nov 24 → keeps exact time-of-day
+    const sarafRows = [
+        { date: "2026-11-22", used_traffic: 0 },
+        { date: "2026-11-23", used_traffic: 0 },
+        { date: "2026-11-24", used_traffic: 105_137_083 },
+        { date: "2026-12-02", used_traffic: 333_281_948 },
+    ];
+    const sarafCtx = {
+        resetStrategy: "month",
+        createdAt: "2026-10-25T15:40:21Z",
+        dataLimit: 50 * GiB,
+        limitRaw: String(50 * GiB),
+        usedTraffic: 6_450_745_867,
+        lifetimeUsed: 17_444_313_701,
+    };
+    const sarafReset = computeNextReset(sarafCtx, {
+        dailyRows: sarafRows,
+        nowMs: Date.parse("2026-12-02T12:45:00Z"),
+    });
+    assert.equal(sarafReset.target.toISOString(), "2026-12-24T15:40:21.000Z");
+
+    // 3. Manual mid-cycle reset user (h_aynaz): created May 27, manually shifted to Nov 14 → Dec 14 (not Dec 23)
+    const aynazRows = [
+        { date: "2026-11-12", used_traffic: 0 },
+        { date: "2026-11-13", used_traffic: 0 },
+        { date: "2026-11-14", used_traffic: 412_716_758 },
+        { date: "2026-12-02", used_traffic: 1_849_072_611 },
+    ];
+    const aynazCtx = {
+        resetStrategy: "month",
+        createdAt: "2026-05-27T13:11:56Z",
+        dataLimit: 100 * GiB,
+        limitRaw: String(100 * GiB),
+        usedTraffic: 42_259_156_412,
+        lifetimeUsed: 235_614_767_765,
+    };
+    const aynazReset = computeNextReset(aynazCtx, {
+        dailyRows: aynazRows,
+        nowMs: Date.parse("2026-12-02T12:45:00Z"),
+    });
+    assert.equal(aynazReset.target.toISOString().slice(0, 10), "2026-12-14");
+    // Midday anchor grace on reset day itself (15:00Z while real reset is 17:46Z): stays pendingWorker
+    const aynazGrace = computeNextReset(aynazCtx, {
+        dailyRows: aynazRows,
+        nowMs: Date.parse("2026-12-14T15:00:00Z"),
+    });
+    assert.equal(aynazGrace.pendingWorker, true);
+
+    // 4. Same-day reset user with hourly anchor (ehsan): reset Dec 2 09:45Z → Jan 1
+    const ehsanRows = [
+        { date: "2026-12-01", used_traffic: 0 },
+        { date: "2026-12-02", used_traffic: 309_628_053 },
+    ];
+    const ehsanHourly = [
+        { timestamp: "2026-12-02T08:00:00Z", used_traffic: 0 },
+        { timestamp: "2026-12-02T09:00:00Z", used_traffic: 120_000_000 },
+        { timestamp: "2026-12-02T10:00:00Z", used_traffic: 189_628_053 },
+    ];
+    const ehsanCtx = {
+        resetStrategy: "month",
+        createdAt: "2024-09-23T16:06:15Z",
+        dataLimit: 100 * GiB,
+        limitRaw: String(100 * GiB),
+        usedTraffic: 309_628_053,
+        lifetimeUsed: 289_599_341_358,
+    };
+    const ehsanReset = computeNextReset(ehsanCtx, {
+        dailyRows: ehsanRows,
+        hourlyRows: ehsanHourly,
+        nowMs: Date.parse("2026-12-02T12:45:00Z"),
+    });
+    assert.equal(ehsanReset.target.toISOString(), "2027-01-01T09:00:00.000Z");
+
+    // trimCycleZeros strips pre-reset zero days wiped by Rebecca's DELETE FROM node_user_usages
+    assert.equal(trimCycleZeros(sarafRows, sarafCtx).length, 2);
+    assert.equal(trimCycleZeros(ehsanRows, ehsanCtx).length, 1);
+});
+
+test("lifecycle.js — computeBurnRate & computeServiceForecast cover reset safety, budgets, expiry & partial-day accuracy", () => {
+    const GiB = 1024 ** 3;
+    const nowMs = Date.parse("2026-12-02T12:42:46Z");
+
+    // 1. ho3ein real traffic: ~3.2 GiB/day, 64.1 GiB left, resets in ~18d → safe_until_reset!
+    const ho3einDaily = [
+        { date: "2026-11-19", used_traffic: 0 },
+        { date: "2026-11-20", used_traffic: 3_626_234_914 },
+        { date: "2026-11-21", used_traffic: 2_819_460_162 },
+        { date: "2026-11-22", used_traffic: 1_830_086_907 },
+        { date: "2026-11-23", used_traffic: 4_020_314_691 },
+        { date: "2026-11-24", used_traffic: 1_617_725_229 },
+        { date: "2026-11-25", used_traffic: 4_099_541_424 },
+        { date: "2026-11-26", used_traffic: 1_806_263_380 },
+        { date: "2026-11-27", used_traffic: 3_459_328_898 },
+        { date: "2026-11-28", used_traffic: 3_148_608_579 },
+        { date: "2026-11-29", used_traffic: 2_672_201_166 },
+        { date: "2026-11-30", used_traffic: 3_823_853_036 },
+        { date: "2026-12-01", used_traffic: 2_615_815_880 },
+        { date: "2026-12-02", used_traffic: 3_059_689_918 },
+    ];
+    const ho3einCtx = {
+        resetStrategy: "month",
+        createdAt: "2026-11-20T11:50:32Z",
+        dataLimit: 100 * GiB,
+        limitRaw: String(100 * GiB),
+        usedTraffic: 38_524_779_398,
+        lifetimeUsed: 38_524_779_398,
+        expire: 0,
+        expireRaw: "",
+        nextPlans: [],
+    };
+    const effDays = computeEffectiveDays(ho3einDaily, ho3einCtx, nowMs);
+    assert.ok(effDays > 11.9 && effDays < 12.2, `Expected ~12.04 effective days, got ${effDays}`);
+
+    const fcHo3ein = computeServiceForecast(ho3einCtx, { dailyRows: ho3einDaily, nowMs });
+    assert.equal(fcHo3ein.kind, "safe_until_reset");
+    assert.equal(fcHo3ein.tone, "success");
+    assert.equal(fcHo3ein.resetAt.toISOString(), "2026-12-20T11:50:32.000Z");
+    assert.ok(fcHo3ein.spareBytes > 3 * GiB && fcHo3ein.spareBytes < 15 * GiB);
+
+    // 2. Heavy user depleting BEFORE monthly reset → deplete_before_reset + safeDailyBudget
+    const heavyDaily = [
+        { date: "2026-11-28", used_traffic: 5 * GiB },
+        { date: "2026-11-29", used_traffic: 5 * GiB },
+        { date: "2026-11-30", used_traffic: 5 * GiB },
+        { date: "2026-12-01", used_traffic: 5 * GiB },
+        { date: "2026-12-02", used_traffic: 2.5 * GiB }, // half-day elapsed at 12:00 UTC → still 5 GiB/day!
+    ];
+    const heavyCtx = { ...ho3einCtx, usedTraffic: 50 * GiB, lifetimeUsed: 50 * GiB };
+    const fcHeavy = computeServiceForecast(heavyCtx, {
+        dailyRows: heavyDaily,
+        nowMs: Date.parse("2026-12-02T12:00:00Z"),
+    });
+    assert.equal(fcHeavy.kind, "deplete_before_reset");
+    assert.equal(fcHeavy.tone, "warning");
+    assert.ok(Math.abs(fcHeavy.daysLeft - 10) < 0.3, `Expected ~10 days left, got ${fcHeavy.daysLeft}`);
+    assert.ok(fcHeavy.safeDailyBudget > 2.7 * GiB && fcHeavy.safeDailyBudget < 2.9 * GiB);
+
+    // 3. Partial-day immunity at 00:30 UTC: 5 days of 3 GiB/day + 0.05 GiB in first 30m today stays ~3 GiB/day
+    const earlyMorningRows = [
+        { date: "2026-11-27", used_traffic: 3 * GiB },
+        { date: "2026-11-28", used_traffic: 3 * GiB },
+        { date: "2026-11-29", used_traffic: 3 * GiB },
+        { date: "2026-11-30", used_traffic: 3 * GiB },
+        { date: "2026-12-01", used_traffic: 3 * GiB },
+        { date: "2026-12-02", used_traffic: 0.05 * GiB },
+    ];
+    const morningBurn = computeBurnRate(earlyMorningRows, {
+        ctx: { createdAt: "2026-11-01T00:00:00Z" },
+        nowMs: Date.parse("2026-12-02T00:30:00Z"),
+    });
+    assert.ok(Math.abs(morningBurn.rateBytesPerDay / GiB - 3.0) < 0.05);
+
+    // 4. Brand-new 15-minute account floor: 200 MiB in 15m does NOT extrapolate to ~19 GiB/day
+    const newBurn = computeBurnRate([{ date: "2026-12-02", used_traffic: 200 * 1024 * 1024 }], {
+        ctx: { createdAt: "2026-12-02T12:00:00Z" },
+        nowMs: Date.parse("2026-12-02T12:15:00Z"),
+    });
+    assert.ok(newBurn.rateBytesPerDay < GiB, `Expected floored burn rate < 1 GiB/day, got ${newBurn.rateBytesPerDay}`);
+
+    // 5. Plan expires BEFORE next reset: effectiveReset ignored, expire_before_deplete returned
+    const expireEarlySec = Math.floor(Date.parse("2026-12-10T12:00:00Z") / 1000);
+    const expireEarlyCtx = {
+        ...ho3einCtx,
+        expire: expireEarlySec,
+        expireRaw: String(expireEarlySec),
+    };
+    const fcExpFirst = computeServiceForecast(expireEarlyCtx, { dailyRows: ho3einDaily, nowMs });
+    assert.equal(fcExpFirst.kind, "expire_before_deplete");
+    assert.ok(fcExpFirst.spareBytes > 30 * GiB);
+
+    // 6. No reset + finite expiry where data runs out BEFORE expiry → deplete_at with safeDailyBudget
+    const expireFarSec = Math.floor(Date.parse("2026-12-30T12:00:00Z") / 1000);
+    const noResetCtx = {
+        resetStrategy: "no_reset",
+        createdAt: "2026-11-20T11:50:32Z",
+        dataLimit: 100 * GiB,
+        limitRaw: String(100 * GiB),
+        usedTraffic: 50 * GiB,
+        lifetimeUsed: 50 * GiB,
+        expire: expireFarSec,
+        expireRaw: String(expireFarSec),
+        nextPlans: [],
+    };
+    const fcNoReset = computeServiceForecast(noResetCtx, {
+        dailyRows: heavyDaily,
+        nowMs: Date.parse("2026-12-02T12:00:00Z"),
+    });
+    assert.equal(fcNoReset.kind, "deplete_at");
+    assert.ok(fcNoReset.safeDailyBudget > 1.7 * GiB && fcNoReset.safeDailyBudget < 1.9 * GiB);
+
+    // 7. calendarDaysBetween aligns cleanly with calendar dates
+    assert.equal(calendarDaysBetween(Date.parse("2026-12-02T12:00:00Z"), new Date(Date.parse("2026-12-20T11:50:32Z"))), 18);
+    assert.equal(calendarDaysBetween(Date.parse("2026-12-02T12:00:00Z"), new Date(Date.parse("2026-12-02T12:00:00Z") + DAY_MS)), 1);
 });
 
 test("apps.js, qr.js & format.js — deep links, QR SVG, and filename/HTML escaping", () => {

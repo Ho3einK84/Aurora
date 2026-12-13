@@ -37,6 +37,7 @@ import {
     isDirectBinaryUrl,
     matchGithubAssets,
     pickArchEntry,
+    detectOsSync,
     detectArchSync,
     resolveSyncDownload,
     resolveAppDownload,
@@ -865,7 +866,15 @@ test("apps.json & apps.js — catalogue integrity, regex filters (rejecting .sig
     assert.equal(applyGithubProxy("https://api.github.com/repos/2dust/v2rayNG/releases/latest", "https://gh.example.ir/"), "https://api.github.com/repos/2dust/v2rayNG/releases/latest");
     assert.equal(applyGithubProxy(ghBin, "javascript:alert(1)"), ghBin);
 
-    // 6. Architecture detection & priority picker
+    // 6. OS & architecture detection + priority picker
+    assert.equal(detectOsSync("Mozilla/5.0 (Linux; Android 14; SM-S928B) AppleWebKit/537.36"), "Android");
+    assert.equal(detectOsSync("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)"), "iOS");
+    assert.equal(detectOsSync("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)", 5), "iOS", "iPadOS desktop Safari must detect as iOS");
+    assert.equal(detectOsSync("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)", 0), "macOS");
+    assert.equal(detectOsSync("Mozilla/5.0 (Windows NT 10.0; Win64; x64)"), "Windows");
+    assert.equal(detectOsSync("Mozilla/5.0 (X11; Ubuntu; Linux x86_64)"), "Linux");
+    assert.equal(detectOsSync("CustomBot/1.0"), "", "Unknown UA must return empty OS so no tab falsely claims 'best for this device'");
+
     assert.equal(detectArchSync("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)", "Apple M3 GPU"), "arm64");
     assert.equal(detectArchSync("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)", "Intel Iris Plus"), "x64");
     assert.equal(detectArchSync("Mozilla/5.0 (Windows NT 10.0; Win64; x64)"), "x64");
@@ -952,6 +961,22 @@ test("apps.json & apps.js — catalogue integrity, regex filters (rejecting .sig
         },
     }, "Android", "");
     assert.notEqual(ver64.items[0].label, "x64 (64-bit)", "Version containing 64 must not be mislabeled x64");
+
+    // 11. Cross-OS viewing (forCurrentDevice: false) never marks any variant as `best` ("Best for this device"),
+    //     while still sorting the primary installer first and omitting internal sorting flags
+    const karingIosOnAndroid = collectAppVariants(byId.get("karing"), "iOS", "", { forCurrentDevice: false });
+    assert.equal(karingIosOnAndroid.items.length, 1);
+    assert.equal(karingIosOnAndroid.items[0].best, false, "iOS variant viewed on Android must not be marked best for device");
+    assert.equal("_primary" in karingIosOnAndroid.items[0], false, "Internal _primary flag must not leak");
+
+    const happWinOnAndroid = collectAppVariants(byId.get("happ"), "Windows", "", { forCurrentDevice: false });
+    assert.ok(happWinOnAndroid.items.length >= 2);
+    assert.equal(happWinOnAndroid.items.some((it) => it.best), false, "No Windows variant may be marked best when viewed on Android");
+    assert.match(happWinOnAndroid.items[0].rawUrl, /x64\.exe$/, "Primary x64 installer should still appear first");
+
+    const karingAndroid = collectAppVariants(byId.get("karing"), "Android", "", { forCurrentDevice: true });
+    assert.equal(karingAndroid.items[0].label, "Universal", "Karing fat ARM APK should display clean Universal label");
+    assert.equal(karingAndroid.items[0].best, true, "Matching device OS marks primary variant best");
 });
 
 test("regression fixes — escapeAttr emojis, parseConfigMeta SNI/Host/Mode, PBK injection, deriveState ISO, Persian countries, proxy rewrites & unsorted lifecycle", () => {
@@ -1086,6 +1111,13 @@ test("static audit — i18n keys, HTML privacy/a11y invariants, CSS modal scroll
         assert.ok(distHtml.includes(`id="${match[1]}"`), `Dialog #${modalId} aria-labelledby target #${match[1]} must exist`);
     }
     assert.match(distHtml, /dialog:modal\{[^}]*overscroll-behavior:contain[^}]*overflow:hidden|dialog:modal\{[^}]*overflow:hidden[^}]*overscroll-behavior:contain/, "Modal scroll-chaining CSS must override DaisyUI overflow:clip");
+    // RTL alignment invariant: block headings/meta must never put dir="auto" on the block itself (it flips text-start to left in RTL)
+    for (const id of ["username", "cfg-modal-title", "app-modal-title", "app-modal-meta"]) {
+        const tagRe = new RegExp(`<[^>]+\\bid="${id}"[^>]*>`);
+        const tag = (srcHtml.match(tagRe) || [""])[0];
+        assert.ok(tag, `Missing #${id} in src/index.html`);
+        assert.doesNotMatch(tag, /\bdir="auto"/, `#${id} must not put dir="auto" directly on block element (breaks RTL alignment)`);
+    }
 
     // 3. hosting/index.php hardening checks (+ php -l when PHP CLI is available)
     const phpSrc = readFileSync(resolve(ROOT, "hosting/index.php"), "utf8");

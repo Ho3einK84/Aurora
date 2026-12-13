@@ -713,7 +713,10 @@ function renderCard() {
     const snap = cardAnimated;
     const hasNextPlan = Array.isArray(CTX.nextPlans) && CTX.nextPlans.length > 0;
 
-    $("#username").textContent = CTX.username || "—";
+    const userEl = $("#username");
+    const userSpan = userEl && userEl.querySelector("span");
+    if (userSpan) userSpan.textContent = CTX.username || "—";
+    else if (userEl) userEl.textContent = CTX.username || "—";
     const svc = $("#service-name");
     svc.textContent = CTX.serviceName;
     setHidden(svc, !CTX.serviceName);

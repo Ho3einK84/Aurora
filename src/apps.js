@@ -125,15 +125,23 @@ export function importUrl(template, subUrl, username) {
     return out;
 }
 
-function detectOs(list) {
-    const ua = (typeof navigator !== "undefined" && navigator.userAgent) || "";
-    const isIpadDesktop = /mac/i.test(ua) && typeof navigator !== "undefined" && typeof navigator.maxTouchPoints === "number" && navigator.maxTouchPoints > 1;
-    if ((/iphone|ipad|ipod/i.test(ua) || isIpadDesktop) && list.includes("iOS")) return "iOS";
-    if (/android/i.test(ua) && list.includes("Android")) return "Android";
-    if (/mac/i.test(ua) && list.includes("macOS")) return "macOS";
-    if (/win/i.test(ua) && list.includes("Windows")) return "Windows";
-    if (/linux/i.test(ua) && list.includes("Linux")) return "Linux";
-    return list[0] || "";
+/**
+ * Detect the visitor's actual OS (`iOS` | `Android` | `macOS` | `Windows` | `Linux` | `""`).
+ * Returns `""` when the User-Agent does not identify a known OS so callers never falsely
+ * label another OS as matching the user's current device.
+ */
+export function detectOsSync(uaInput, maxTouchPointsInput) {
+    const ua = uaInput != null ? String(uaInput) : ((typeof navigator !== "undefined" && navigator.userAgent) || "");
+    const touch = maxTouchPointsInput != null
+        ? Number(maxTouchPointsInput) || 0
+        : (typeof navigator !== "undefined" && typeof navigator.maxTouchPoints === "number" ? navigator.maxTouchPoints : 0);
+    const isIpadDesktop = /mac/i.test(ua) && touch > 1;
+    if (/iphone|ipad|ipod/i.test(ua) || isIpadDesktop) return "iOS";
+    if (/android/i.test(ua)) return "Android";
+    if (/mac/i.test(ua)) return "macOS";
+    if (/win/i.test(ua)) return "Windows";
+    if (/linux/i.test(ua)) return "Linux";
+    return "";
 }
 
 /**
@@ -517,7 +525,7 @@ export async function resolveAppDownload(app, os, arch = "", opts = {}) {
 function labelForVariantKey(key, fileName) {
     if (ARCH_LABELS[key]) {
         if (key === "default" && fileName) {
-            if (/universal/i.test(fileName)) return "Universal";
+            if (/universal|_android_arm\.apk$/i.test(fileName)) return "Universal";
             if (/arm64|aarch64/i.test(fileName)) return "ARM64";
             if (/(?:^|[-_.])(?:x64|amd64|x86_64)(?:[-_.]|$)|(?:win|windows|linux|macos)[-_]?64(?:[-_.]|$)/i.test(fileName)) {
                 return "x64 (64-bit)";
@@ -553,6 +561,7 @@ export function collectAppVariants(app, os, arch = "", opts = {}) {
     const storageGet = opts.storageGet || storeGet;
     const nowMs = typeof opts.nowMs === "number" ? opts.nowMs : Date.now();
     const liveRelease = opts.release || null;
+    const forCurrentDevice = opts.forCurrentDevice !== false;
 
     const items = [];
     const seen = new Set();
@@ -563,8 +572,11 @@ export function collectAppVariants(app, os, arch = "", opts = {}) {
         if (!item || !isSafeHttpUrl(item.rawUrl)) return;
         if (seen.has(item.rawUrl)) return;
         seen.add(item.rawUrl);
+        const isPrimary = Boolean(item.best);
         items.push({
             ...item,
+            best: Boolean(forCurrentDevice && isPrimary),
+            _primary: isPrimary,
             url: applyGithubProxy(item.rawUrl, proxy),
         });
     };
@@ -697,9 +709,10 @@ export function collectAppVariants(app, os, arch = "", opts = {}) {
         });
     }
 
-    // Bubble "best" item to the top while preserving relative order of the rest.
-    items.sort((a, b) => (a.best === b.best ? 0 : a.best ? -1 : 1));
-    return { version, items, hasGithub: Boolean(repo && patterns) };
+    // Bubble the primary/default variant to the top while preserving relative order of the rest.
+    items.sort((a, b) => (a._primary === b._primary ? 0 : a._primary ? -1 : 1));
+    const cleanItems = items.map(({ _primary, ...rest }) => rest);
+    return { version, items: cleanItems, hasGithub: Boolean(repo && patterns) };
 }
 
 /**
@@ -782,9 +795,9 @@ export function mountApps(deps) {
     const osList = OS_ORDER.filter((o) => present.has(o))
         .concat([...present].filter((o) => !OS_ORDER.includes(o)));
 
-    const nativeOs = detectOs(osList);
-    let activeOs = nativeOs;
-    let detectedArch = nativeOs === "iOS" ? "" : detectArchSync();
+    const nativeOs = detectOsSync();
+    let activeOs = osList.includes(nativeOs) ? nativeOs : (osList[0] || "");
+    let detectedArch = !nativeOs || nativeOs === "iOS" ? "" : detectArchSync();
     let hasXhttp = Boolean(deps.hasXhttp);
     let activeVpnProtocols = new Set(deps.activeVpnProtocols || []);
     let showAllVpn = false;
@@ -795,11 +808,11 @@ export function mountApps(deps) {
 
     // Only apply host CPU architecture when downloading for the host's own OS
     // (an Android ARM64 user viewing the Windows tab should get Windows x64 default, not ARM64!).
-    const effectiveArch = () => (activeOs === nativeOs ? detectedArch : "");
+    const effectiveArch = () => (nativeOs && activeOs === nativeOs ? detectedArch : "");
 
     // Upgrade architecture detection asynchronously via User-Agent Client Hints
     // (zero network requests; only reads browser's local entropy values; skipped on iOS).
-    if (nativeOs !== "iOS") {
+    if (nativeOs && nativeOs !== "iOS") {
         detectArchAsync(detectedArch).then((nextArch) => {
             if (nextArch && nextArch !== detectedArch) {
                 detectedArch = nextArch;
@@ -818,6 +831,7 @@ export function mountApps(deps) {
     const modalClose = $("#app-modal-close");
     const modalIcon = $("#app-modal-icon");
     const modalTitle = $("#app-modal-title");
+    const modalBadges = $("#app-modal-badges");
     const modalMeta = $("#app-modal-meta");
     const modalBody = $("#app-modal-body");
 
@@ -976,16 +990,18 @@ export function mountApps(deps) {
         const lg = lang();
         const proxy = getGithubProxy();
         const scheme = app.urlScheme ? importUrl(app.urlScheme, deps.subUrl, deps.username) : "";
+        const isCurrentDevice = Boolean(nativeOs) && osAtRender === nativeOs;
         const { version, items, hasGithub } = collectAppVariants(app, osAtRender, effectiveArch(), {
             githubProxy: proxy,
             release: liveRelease,
+            forCurrentDevice: isCurrentDevice,
         });
         const releasePage = officialReleaseUrl(app, osAtRender);
 
         // Skip redundant DOM rebuild when a background GitHub refresh matches the
         // already-rendered fallback list (prevents focus loss & modal flicker).
         const nextSig = JSON.stringify([
-            lg, osAtRender, app.id || app.name, version, scheme, releasePage,
+            lg, osAtRender, isCurrentDevice, app.id || app.name, version, scheme, releasePage,
             items.map((it) => [it.rawUrl, it.size, it.best]),
         ]);
         if (liveRelease && nextSig === modalRenderSig) return;
@@ -995,14 +1011,31 @@ export function mountApps(deps) {
             modalIcon.textContent = String(app.name).trim().charAt(0).toUpperCase() || "?";
         }
         if (modalTitle) {
-            modalTitle.textContent = app.name;
+            const titleSpan = modalTitle.querySelector("span");
+            if (titleSpan) titleSpan.textContent = app.name;
+            else modalTitle.textContent = app.name;
+        }
+        if (modalBadges) {
+            const badgeItems = [];
+            if (app.recommended) {
+                badgeItems.push(`<span class="app-badge app-badge-rec">${escapeHtml(t("app_recommended"))}</span>`);
+            }
+            if (app.paid) {
+                badgeItems.push(`<span class="app-badge app-badge-paid">${escapeHtml(t("app_paid"))}</span>`);
+            }
+            modalBadges.innerHTML = badgeItems.join("");
+            setHidden(modalBadges, badgeItems.length === 0);
         }
         if (modalMeta) {
-            const metaParts = [osAtRender];
-            if (version) metaParts.push(version.startsWith("v") ? version : `v${version}`);
-            if (app.recommended) metaParts.push(t("app_recommended"));
-            if (app.paid) metaParts.push(t("app_paid"));
-            modalMeta.textContent = metaParts.join(" · ");
+            const osPart = `<span class="inline-flex items-center gap-1">` +
+                `<i class="ph ${OS_ICONS[osAtRender] || "ph-device-mobile"} text-xs opacity-80"></i>` +
+                `<span dir="ltr">${escapeHtml(osAtRender)}</span></span>`;
+            const verText = version ? (version.startsWith("v") ? version : `v${version}`) : "";
+            const verPart = verText
+                ? `<span aria-hidden="true" class="opacity-45">·</span>` +
+                  `<span class="tabular-nums" dir="ltr">${escapeHtml(verText)}</span>`
+                : "";
+            modalMeta.innerHTML = osPart + verPart;
         }
 
         const warnHtml = app.xhttp === false && hasXhttp

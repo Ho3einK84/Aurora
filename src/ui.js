@@ -168,6 +168,11 @@ export function flashCopyIcon(btn) {
 
 const countAnims = new WeakMap();
 
+/** True while `el` has an active count-up animation in flight. */
+export function isAnimatingCount(el) {
+    return Boolean(el && countAnims.has(el));
+}
+
 /**
  * Tween an element's text 0 → `to`, formatting each frame with `fmt`.
  * Re-entrant, reduced-motion aware; `snap` forces the final value (used on
@@ -176,7 +181,10 @@ const countAnims = new WeakMap();
 export function animateCount(el, to, fmt, snap) {
     if (!el) return;
     const prev = countAnims.get(el);
-    if (prev) cancelAnimationFrame(prev);
+    if (prev) {
+        cancelAnimationFrame(prev);
+        countAnims.delete(el);
+    }
     if (snap || reduceMotion || !Number.isFinite(to)) {
         el.textContent = fmt(to);
         return;

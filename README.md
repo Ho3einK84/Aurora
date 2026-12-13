@@ -13,7 +13,7 @@ Glassmorphism · usage dashboard · EN/FA RTL · white-label · Tailwind v4 + Da
 | ![Aurora Dark subscription page](assets/screenshots/preview-v4.3.0.png) | ![Aurora Light subscription page](assets/screenshots/preview-light-v4.3.0.png) |
 | ![Aurora Dark Smart Alerts modal](assets/screenshots/preview-alerts-v4.3.0.png) | ![Aurora Light Smart Alerts modal](assets/screenshots/preview-alerts-light-v4.3.0.png) |
 
-*Aurora v4.3.3 (`auroradark` & `auroralight`) — true frosted glass surfaces, opt-in Web Push alerts with per-event controls, dual usage/time rings, exact Rebecca rolling quota-reset countdown, responsive SVG bar chart with rolling 24H view and smart service forecast, native mobile bottom sheets, and razor-sharp LTR/RTL typography.*
+*Aurora v4.4.0 (`auroradark` & `auroralight`) — true frosted glass surfaces, Apps 2.0 one-click direct binary downloads with architecture detection & versions modal, opt-in Web Push alerts with per-event controls, dual usage/time rings, exact Rebecca rolling quota-reset countdown, responsive SVG bar chart with rolling 24H view and smart service forecast, native mobile bottom sheets, and razor-sharp LTR/RTL typography.*
 
 ---
 
@@ -27,7 +27,7 @@ Glassmorphism · usage dashboard · EN/FA RTL · white-label · Tailwind v4 + Da
 - **Usage Dashboard 2.0** — rolling `24H` (hourly via UTC-day fetch), `7D`, `30D`, and true `90D` history charts (`?start=`), cycle-accurate period summary pill (Total, Daily Avg, Peak), multi-factor **Smart Service Forecast** (exposure-weighted EWMA pace, reset-aware safety margin, safe daily budget guidance, expiry & reserved-plan awareness, and sub-24h hour precision), threshold alerts, per-server breakdown, offline cache, and 5-min auto-refresh.
 - **Smart Configs 2.0** — search (remarks, protocols, transports, SNI, host), protocol filters (VMess, VLESS, Trojan, Shadowsocks, Hysteria2, TUIC, SSH, WireGuard, AmneziaWG, MTProto), pin/favorite configs, clean metadata summary subline (`Reality · TCP · server:port`), click-to-inspect **Connection Details Modal** with per-field copy, localized group-by-country (`Intl.DisplayNames`), bulk select + copy, `.txt`/`.json` export, direct `.conf` download for WireGuard and AmneziaWG (with full obfuscation params), and multi-format subscription popover (`Clash Meta`, `Sing-box`, `V2Ray JSON`, `OpenWrt PassWall`, `WireGuard`).
 - **VPN & Remote Access Files** (OpenVPN · WireGuard · AmneziaWG · SSTP · GRE · L2TP/IPsec · PPTP · IKEv2 · Cisco AnyConnect) — download/copy `.ovpn` and `.conf` profiles, masked credential cards with MTU/TTL/DNS, one-click Linux (`ip tunnel`) & MikroTik RouterOS (`/interface gre`) CLI commands for GRE, and Windows `.pbk` (phonebook) generation for PPTP, L2TP, IKEv2, and SSTP.
-- **Apps** — OS-grouped client catalogue with one-tap deep-link import (from `src/apps.json`), including OpenVPN Connect, OpenVPN GUI, NetMod, WireGuard, Hiddify, Happ, v2rayNG, Streisand, Karing, and more.
+- **Apps 2.0 (One-Click Direct Downloads)** — OS-grouped client catalogue (`Happ`, `Hiddify`, `v2rayNG`, `Karing`, `FlClash`, `v2rayN`, `Streisand`, `V2Box`, `Shadowrocket`, `Clash Verge Rev`, `ClashX Meta`, `Throne`, `NekoBox`, `sing-box`, plus traditional VPN clients `OpenVPN Connect`, `OpenVPN GUI`, `WireGuard`, `AmneziaVPN`, `AmneziaWG`, `Cisco Secure Client`) with a 4-layer direct download engine (instant Layer-0 binaries → 6-hour localStorage cache → live GitHub Latest Release API with CPU architecture detection → verified build-time fallbacks), an **All Versions & Details Modal** (`#app-modal`), smart protocol-aware hiding of unused VPN apps, optional `githubProxy` mirror support, and `npm run sync:apps` link verifier.
 - **Themes, i18n & White-Label** — 4 themes (`auroradark`, `amoleddark`, `auroralight`, `rebecca`), EN/FA/RU/ZH with full RTL, custom brand name, optional header logo (`logo`), and dismissible announcement banner (`announcement`) configurable via `install.sh` without rebuilding.
 - **PWA-ready & Resilient** — single self-contained `index.html`, zero external requests at runtime, offline cache, error boundaries, ARIA support.
 
@@ -73,13 +73,13 @@ Extract `hosting.zip` from the latest release to your web root, and set your pan
   <meta name="aurora-default-theme" content="amoleddark" />
   <meta name="aurora-default-lang" content="fa" />
   <meta name="aurora-server-breakdown" content="true" />
-  <script>window.AURORA_BRAND = {"name":"MyVPN","supportUrl":"https://t.me/MySupport","defaultTheme":"amoleddark","defaultLang":"fa","logo":"","announcement":"","serverBreakdown":true};</script>
+  <script>window.AURORA_BRAND = {"name":"MyVPN","supportUrl":"https://t.me/MySupport","defaultTheme":"amoleddark","defaultLang":"fa","logo":"","announcement":"","serverBreakdown":true,"githubProxy":""};</script>
   ```
   Or run:
   ```bash
-  sudo bash install.sh --brand "MyVPN" --support "https://t.me/MySupport" --lang fa --theme amoleddark --server-breakdown 1 --restart
+  sudo bash install.sh --brand "MyVPN" --support "https://t.me/MySupport" --lang fa --theme amoleddark --server-breakdown 1 --github-proxy "https://gh.example.com/" --restart
   ```
-- **Apps**: Edit `window.AURORA_APPS` in `dist/index.html` or `src/apps.json`.
+- **Apps**: Edit `window.AURORA_APPS` in `dist/index.html` or `src/apps.json`, and run `npm run sync:apps` to refresh verified fallback links.
 
 ---
 
@@ -87,7 +87,9 @@ Extract `hosting.zip` from the latest release to your web root, and set your pan
 
 ```bash
 npm ci
+npm run sync:apps  # refresh fallbackDownloads & verify all App Store / direct links
 npm run build      # → dist/index.html
+npm run verify     # build + pongo2 guard + automated tests
 npm run serve      # preview at http://localhost:8787
 npm run guard      # re-verify directive guard
 ```

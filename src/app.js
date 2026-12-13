@@ -7,12 +7,12 @@
    =========================================================================== */
 
 import { I18N, locNum, locPct, fmtDate, fmtDayMonth, fmtRelative, fmtDaysUnit, fmtHoursUnit } from "./i18n.js";
-import { num, hasValue, clamp, fmtBytes, fmtBytesStr, escapeHtml, escapeAttr } from "./format.js";
+import { num, hasValue, clamp, fmtBytes, fmtBytesStr, escapeHtml, escapeAttr, b64ToUtf8 } from "./format.js";
 import { parsePanelDate, computeNextReset } from "./lifecycle.js";
 import { storeGet, storeSet } from "./store.js";
 import {
     $, $$, setHidden, copyText, toast, flashCopied, flashCopyIcon,
-    animateCount, revealAll, hideSplash, showErrorBanner,
+    animateCount, isAnimatingCount, revealAll, hideSplash, showErrorBanner,
 } from "./ui.js";
 import { parseLinks, mountConfigs } from "./configs.js";
 import { mountApps } from "./apps.js";
@@ -97,18 +97,28 @@ function cleanRelativePath(raw) {
     return /^\/(?!\/)/.test(s) ? s.replace(/\/+$/, "") || "/" : "";
 }
 
+function extractPathname(raw) {
+    const s = cleanBinding(raw);
+    if (!s || /[\u0000-\u001f\u007f]/.test(s)) return "";
+    if (/^https?:\/\//i.test(s)) {
+        try {
+            return new URL(s).pathname.replace(/\/+$/, "") || "/";
+        } catch (_) {
+            return "";
+        }
+    }
+    return cleanRelativePath(s);
+}
+
 /**
- * Detect subdirectory reverse-proxy prefix (e.g. `/subscription` in cPanel shared hosting)
- * when `location.pathname` wraps the panel's canonical `/sub/<token>` path.
+ * Pure prefix matcher for subdirectory reverse proxies (e.g. `/subscription` in cPanel).
  */
-function detectProxyPrefix(d) {
-    const curPath = (location.pathname || "").replace(/\/+$/, "");
+export function detectProxyPrefixFromPaths(curPathname, candidatePaths) {
+    const curPath = String(curPathname || "").replace(/\/+$/, "");
     if (!curPath) return "";
-    const candidates = [
-        cleanRelativePath(d.subscriptionUrl),
-        cleanRelativePath(d.webPushBase).replace(/\/push$/, ""),
-        cleanRelativePath(d.usageUrl).replace(/\/usage(?:\?.*)?$/, ""),
-    ].filter((p) => p && p !== "/");
+    const candidates = (candidatePaths || [])
+        .map((p) => String(p || "").replace(/\/+$/, ""))
+        .filter((p) => p && p !== "/" && p.startsWith("/"));
 
     for (const backendSub of candidates) {
         if (curPath !== backendSub && curPath.endsWith(backendSub)) {
@@ -118,8 +128,27 @@ function detectProxyPrefix(d) {
     return "";
 }
 
-function resolveWebPushConfig(d, prefix = "") {
-    if (window.AURORA_BRAND && window.AURORA_BRAND.alerts === false) {
+/**
+ * Detect subdirectory reverse-proxy prefix (e.g. `/subscription` in cPanel shared hosting)
+ * when `location.pathname` wraps the panel's canonical `/sub/<token>` path.
+ */
+function detectProxyPrefix(d) {
+    return detectProxyPrefixFromPaths(location.pathname, [
+        extractPathname(d.subscriptionUrl),
+        extractPathname(d.webPushBase).replace(/\/push$/, ""),
+        extractPathname(d.usageUrl).replace(/\/usage(?:\?.*)?$/, ""),
+    ]);
+}
+
+function withProxyPrefix(rawPath, prefix) {
+    if (!rawPath) return "";
+    if (!prefix) return rawPath;
+    if (rawPath === prefix || rawPath.startsWith(prefix + "/")) return rawPath;
+    return prefix + rawPath;
+}
+
+export function resolveWebPushConfig(d, prefix = "", curPathname = "") {
+    if (typeof window !== "undefined" && window.AURORA_BRAND && window.AURORA_BRAND.alerts === false) {
         return { key: "", base: "", sw: "", manifest: "" };
     }
     const rawKey = cleanBinding(d.webPushKey);
@@ -129,11 +158,85 @@ function resolveWebPushConfig(d, prefix = "") {
     const rawBase = cleanRelativePath(d.webPushBase);
     const rawSw = cleanRelativePath(d.webPushSw);
     const rawManifest = cleanRelativePath(d.webPushManifest);
-    const curPath = (location.pathname || "").replace(/\/+$/, "");
-    const base = rawBase ? prefix + rawBase : ((curPath || "") + "/push");
-    const sw = rawSw ? prefix + rawSw : (base + "/sw.js");
-    const manifest = rawManifest ? prefix + rawManifest : (base + "/manifest.webmanifest");
+    const curPath = String(curPathname || (typeof location !== "undefined" ? location.pathname : "") || "").replace(/\/+$/, "");
+    const base = rawBase ? withProxyPrefix(rawBase, prefix) : ((curPath || "") + "/push");
+    const sw = rawSw ? withProxyPrefix(rawSw, prefix) : (base + "/sw.js");
+    const manifest = rawManifest ? withProxyPrefix(rawManifest, prefix) : (base + "/manifest.webmanifest");
     return { key: rawKey, base, sw, manifest };
+}
+
+/**
+ * Safely parse subscription expiry into Unix seconds. Supports Unix seconds,
+ * Unix milliseconds, and ISO-8601 strings; rejects arbitrary non-date text so
+ * an ISO string like "2026-12-31T00:00:00Z" is never misread as 2026 seconds.
+ */
+export function parseExpireSec(raw) {
+    if (!hasValue(raw)) return 0;
+    if (typeof raw === "number") {
+        if (!Number.isFinite(raw) || raw <= 0) return 0;
+        return Math.floor(raw > 1e12 ? raw / 1000 : raw);
+    }
+    const s = String(raw).trim();
+    if (!s) return 0;
+    if (/^\d+(?:\.\d+)?$/.test(s)) {
+        const n = Number(s);
+        if (!Number.isFinite(n) || n <= 0) return 0;
+        return Math.floor(n > 1e12 ? n / 1000 : n);
+    }
+    const parsed = parsePanelDate(s);
+    if (!parsed) return 0;
+    const sec = Math.floor(parsed.getTime() / 1000);
+    return sec > 0 ? sec : 0;
+}
+
+/** Validate brand logo URL (rejects javascript: and protocol-relative //host URLs). */
+export function isSafeLogoUrl(url) {
+    const s = String(url || "").trim();
+    return Boolean(s) && /^(?:https?:\/\/|data:image\/|\/(?!\/))/i.test(s);
+}
+
+/** True when any config URI uses XHTTP / SplitHTTP transport (query param or VMess JSON). */
+export function hasXhttpConfig(links) {
+    if (!Array.isArray(links)) return false;
+    return links.some((raw) => {
+        const l = String(raw || "");
+        if (/[?&](?:type|net)=(?:xhttp|splithttp)\b/i.test(l)) return true;
+        if (/^vmess:\/\//i.test(l)) {
+            try {
+                const payload = l.replace(/^vmess:\/\//i, "").split("#")[0].split("?")[0];
+                const j = JSON.parse(b64ToUtf8(payload));
+                const net = String((j && j.net) || "").toLowerCase();
+                return net === "xhttp" || net === "splithttp";
+            } catch (_) { /* ignore malformed vmess */ }
+        }
+        return false;
+    });
+}
+
+/** Collect active VPN protocol identifiers from the data island and optional `/info` payload. */
+export function collectVpnProtocols(ctx, infoData = null) {
+    const set = new Set();
+    if (ctx) {
+        if (Array.isArray(ctx.ovpnLinks) && ctx.ovpnLinks.length) set.add("ovpn");
+        if (Array.isArray(ctx.wgLinks) && ctx.wgLinks.length) set.add("wg");
+        if (Array.isArray(ctx.awgLinks) && ctx.awgLinks.length) set.add("awg");
+    }
+    if (infoData && typeof infoData === "object") {
+        const ov = infoData.openvpn || infoData.ov;
+        if (ov && Array.isArray(ov.downloads) && ov.downloads.length) set.add("ovpn");
+        const wg = infoData.wireguard;
+        if (wg && ((Array.isArray(wg.profiles) && wg.profiles.length) ||
+            (Array.isArray(wg.downloads) && wg.downloads.length) ||
+            (Array.isArray(wg.links) && wg.links.length))) set.add("wg");
+        const awg = infoData.amneziawg;
+        if (awg && ((Array.isArray(awg.profiles) && awg.profiles.length) ||
+            (Array.isArray(awg.downloads) && awg.downloads.length) ||
+            (Array.isArray(awg.links) && awg.links.length))) set.add("awg");
+        for (const key of ["sstp", "gre", "l2tp", "pptp", "ikev2", "anyconnect"]) {
+            if (Array.isArray(infoData[key]) && infoData[key].length) set.add(key);
+        }
+    }
+    return set;
 }
 
 function readContext() {
@@ -144,7 +247,7 @@ function readContext() {
     if (/^https?:\/\//i.test(rawSub)) {
         subUrl = rawSub.replace(/\/+$/, "");
     } else if (/^\/(?!\/)/.test(rawSub)) {
-        subUrl = location.origin + prefix + rawSub.replace(/\/+$/, "");
+        subUrl = location.origin + withProxyPrefix(rawSub.replace(/\/+$/, ""), prefix);
     } else {
         subUrl = location.origin + (location.pathname || "").replace(/\/+$/, "");
     }
@@ -164,6 +267,7 @@ function readContext() {
     const pushCfg = resolveWebPushConfig(d, prefix);
     const rawLimit = cleanBinding(d.limit);
     const rawExpire = cleanBinding(d.expire);
+    const expireSec = parseExpireSec(rawExpire);
     return {
         username: cleanBinding(d.username),
         brandName,
@@ -178,8 +282,8 @@ function readContext() {
         dataLimit: num(rawLimit),
         limitRaw: rawLimit,
         resetStrategy: cleanBinding(d.resetStrategy).toLowerCase(),
-        expire: num(rawExpire),
-        expireRaw: rawExpire,
+        expire: expireSec,
+        expireRaw: expireSec > 0 ? rawExpire : "",
         onHoldDuration: num(cleanBinding(d.onHoldDuration)),
         ipLimit: num(cleanBinding(d.ipLimit)),
         nextPlans: [],
@@ -205,11 +309,11 @@ function readContext() {
  * "active", fall back to client-side conditions (a quota that ran out or an
  * expiry that passed after the page was rendered).
  */
-function deriveState(ctx) {
+export function deriveState(ctx, nowMs = Date.now()) {
     const KNOWN = ["disabled", "on_hold", "expired", "limited"];
     if (KNOWN.includes(ctx.status)) return ctx.status;
     if (KNOWN.includes(ctx.statusClass)) return ctx.statusClass;
-    if (hasValue(ctx.expireRaw) && ctx.expire * 1000 < Date.now()) return "expired";
+    if (hasValue(ctx.expireRaw) && ctx.expire > 0 && ctx.expire * 1000 < nowMs) return "expired";
     if (hasValue(ctx.limitRaw) && ctx.dataLimit > 0 && ctx.usedTraffic >= ctx.dataLimit) return "limited";
     return "active";
 }
@@ -227,6 +331,8 @@ let usageView = null;
 let usageSnapshot = { daily: null, hourly: null };
 let vpnView = null;
 let pushView = null;
+let lastInfoData = null;
+let lastInfoOk = false;
 
 const t = (key) => (I18N[lang] && I18N[lang][key]) || I18N.en[key] || key;
 
@@ -300,6 +406,8 @@ function renderLangMenu() {
 function openLangMenu() {
     if (!$("#theme-list").hidden) closeThemeMenu();
     closeSubFormatMenu();
+    if (pushView) pushView.close();
+    if (appsView) appsView.close();
     setHidden($("#lang-list"), false);
     $("#lang-toggle").setAttribute("aria-expanded", "true");
 }
@@ -378,6 +486,8 @@ function renderThemeMenu() {
 function openThemeMenu() {
     if (!$("#lang-list").hidden) closeLangMenu();
     closeSubFormatMenu();
+    if (pushView) pushView.close();
+    if (appsView) appsView.close();
     setHidden($("#theme-list"), false);
     $("#theme-toggle").setAttribute("aria-expanded", "true");
 }
@@ -475,12 +585,15 @@ function renderBrand() {
     const logoEl = $("#brand-logo");
     if (logoEl) {
         if (defaultLogoHtml === null) defaultLogoHtml = logoEl.innerHTML;
-        if (logoUrl && /^(?:https?:\/\/|data:image\/|\/)/i.test(logoUrl)) {
+        if (isSafeLogoUrl(logoUrl)) {
             if (logoEl.dataset.logoSrc !== logoUrl) {
                 logoEl.dataset.logoSrc = logoUrl;
                 const img = document.createElement("img");
                 img.src = logoUrl;
                 img.alt = "";
+                img.width = 44;
+                img.height = 44;
+                img.decoding = "async";
                 img.className = "h-full w-full rounded-full object-cover";
                 img.addEventListener("error", () => { logoEl.innerHTML = defaultLogoHtml; });
                 logoEl.replaceChildren(img);
@@ -596,7 +709,7 @@ function setRing(fillEl, pct) {
 
 function renderCard() {
     const unlimited = !hasValue(CTX.limitRaw) || CTX.dataLimit <= 0;
-    const neverExpire = !hasValue(CTX.expireRaw);
+    const neverExpire = !hasValue(CTX.expireRaw) || !(CTX.expire > 0);
     const snap = cardAnimated;
     const hasNextPlan = Array.isArray(CTX.nextPlans) && CTX.nextPlans.length > 0;
 
@@ -704,8 +817,16 @@ function renderCard() {
         const dec = dot >= 0 ? final.length - dot - 1 : 0;
         return (n) => locNum(n.toFixed(dec), lang);
     };
+    const updateStatCount = (el, fmtObj) => {
+        if (!el) return;
+        const targetKey = `${lang}:${fmtObj.value}:${fmtObj.unit}`;
+        // Let the initial boot count-up complete smoothly if /info arrives mid-tween with identical values.
+        if (snap && isAnimatingCount(el) && el.dataset.countKey === targetKey) return;
+        el.dataset.countKey = targetKey;
+        animateCount(el, fmtObj.num, countFmt(fmtObj.value), snap);
+    };
     const usedF = fmtBytes(CTX.usedTraffic, lang);
-    animateCount($("#stat-used"), usedF.num, countFmt(usedF.value), snap);
+    updateStatCount($("#stat-used"), usedF);
     $("#stat-used-unit").textContent = usedF.unit;
 
     if (unlimited) {
@@ -715,10 +836,10 @@ function renderCard() {
         $("#stat-remaining-unit").textContent = "";
     } else {
         const totalF = fmtBytes(CTX.dataLimit, lang);
-        animateCount($("#stat-total"), totalF.num, countFmt(totalF.value), snap);
+        updateStatCount($("#stat-total"), totalF);
         $("#stat-total-unit").textContent = totalF.unit;
         const remF = fmtBytes(Math.max(0, CTX.dataLimit - CTX.usedTraffic), lang);
-        animateCount($("#stat-remaining"), remF.num, countFmt(remF.value), snap);
+        updateStatCount($("#stat-remaining"), remF);
         $("#stat-remaining-unit").textContent = remF.unit;
     }
 
@@ -756,9 +877,10 @@ function renderCard() {
         expireRel.textContent = "";
     } else {
         const days = liveDays;
-        const windowDays = Math.max(CTX.remainingDays, remainingSec / 86400);
-        const cycleDays = windowDays <= 1 ? 1 : windowDays <= 7 ? 7 : windowDays <= 31 ? 31
-            : windowDays <= 93 ? 93 : windowDays <= 366 ? 366 : windowDays;
+        const remDaysFloat = remainingSec / 86400;
+        const windowDays = remDaysFloat > 0 ? remDaysFloat : CTX.remainingDays;
+        const cycleDays = windowDays <= 1 ? 1 : windowDays <= 7 ? 7 : windowDays <= 31.5 ? 31
+            : windowDays <= 93.5 ? 93 : windowDays <= 366.5 ? 366 : windowDays;
         const frac = clamp(remainingSec / (cycleDays * 86400), 0, 1);
         const isExpiredOrLow = STATE === "expired" || remainingSec <= 0 || underOneDay || days <= 3;
         const tone = isExpiredOrLow ? "var(--color-error)" : days <= 7 ? "var(--color-warning)" : "url(#aurora-ring-time)";
@@ -901,14 +1023,22 @@ function loadQrSvg() {
             const mod = await import(/* @vite-ignore */ url);
             qrSvgFn = mod.qrSvg;
             return qrSvgFn;
+        } catch (err) {
+            qrSvgPromise = null;
+            throw err;
         } finally {
             URL.revokeObjectURL(url);
         }
-    })();
+    })().catch((err) => {
+        qrSvgPromise = null;
+        throw err;
+    });
     return qrSvgPromise;
 }
 
 async function openQr(title, text) {
+    closeLangMenu();
+    closeThemeMenu();
     const modal = $("#qr-modal");
     qrCurrentText = text;
     $("#qr-title").textContent = title || t("qrcode");
@@ -918,10 +1048,12 @@ async function openQr(title, text) {
     if (!modal.open) modal.showModal();
     try {
         const qrSvg = await loadQrSvg();
-        if (!modal.open) return; // closed before the module resolved
+        if (!modal.open || qrCurrentText !== text) return; // closed or superseded before resolution
         box.innerHTML = qrSvg(text, { margin: 0, errorText: t("qr_too_long") });
     } catch (_) {
-        if (modal.open) box.innerHTML = `<span class="text-xs text-error">${escapeHtml(t("qr_error"))}</span>`;
+        if (modal.open && qrCurrentText === text) {
+            box.innerHTML = `<span class="text-xs text-error">${escapeHtml(t("qr_error"))}</span>`;
+        }
     }
 }
 
@@ -964,18 +1096,25 @@ function wireCollapses() {
 
 function wireOffline() {
     const sync = () => setHidden($("#offline-banner"), navigator.onLine !== false);
-    window.addEventListener("online", sync);
+    window.addEventListener("online", () => {
+        sync();
+        if (!lastInfoOk) fetchSubInfo(true);
+        if (usageView && typeof usageView.refreshIfNeeded === "function") usageView.refreshIfNeeded();
+        if (vpnView && typeof vpnView.refreshIfNeeded === "function") vpnView.refreshIfNeeded();
+    });
     window.addEventListener("offline", sync);
     sync();
 }
 
 /* ---- system preference watchers ---- */
 
-/** Watch for OS color-scheme changes and follow automatically (unless user picked or brand pinned AMOLED/Rebecca). */
+/** Watch for OS color-scheme changes and follow automatically (unless URL query, user pick, or brand pinned AMOLED/Rebecca). */
 function wireThemeWatcher() {
     if (typeof matchMedia !== "function") return;
     try {
         matchMedia("(prefers-color-scheme: light)").addEventListener("change", (e) => {
+            const qTheme = new URLSearchParams(location.search).get("theme");
+            if (THEMES.some((th) => th.id === qTheme)) return;
             if (storeGet("aurora_theme")) return;
             const brand = window.AURORA_BRAND || {};
             const metaTheme = (document.querySelector('meta[name="aurora-default-theme"]') || {}).content || "";
@@ -999,7 +1138,7 @@ function startRelativeTimeRefresh() {
             if (pushView) pushView.rerender();
             return;
         }
-        const neverExpire = !hasValue(CTX.expireRaw);
+        const neverExpire = !hasValue(CTX.expireRaw) || !(CTX.expire > 0);
         if (!neverExpire && STATE !== "on_hold") {
             const remSec = Math.max(0, CTX.expire - Date.now() / 1000);
             if (remSec < 4 * 86400) {
@@ -1049,7 +1188,7 @@ function renderSubFormatMenu() {
     const list = $("#sub-format-list");
     if (!list || !CTX) return;
     const base = CTX.subUrl.replace(/\/+$/, "");
-    const hasXhttp = Array.isArray(CTX.links) && CTX.links.some((l) => /[?&](?:type|net)=(?:xhttp|splithttp)\b/i.test(l));
+    const hasXhttp = hasXhttpConfig(CTX.links);
     const formats = CTX.wgLinks && CTX.wgLinks.length > 0
         ? [...SUB_FORMATS, { id: "wireguard", label: "WireGuard", suffix: "/wireguard" }]
         : SUB_FORMATS;
@@ -1104,6 +1243,8 @@ function wireSubFormatMenu() {
     btn.addEventListener("click", () => {
         closeLangMenu();
         closeThemeMenu();
+        if (pushView) pushView.close();
+        if (appsView) appsView.close();
         renderSubFormatMenu();
         if (!modal.open) modal.showModal();
     });
@@ -1126,11 +1267,12 @@ function applyUserInfo(u) {
         CTX.resetStrategy = String(u.data_limit_reset_strategy).trim().toLowerCase();
     }
     if (u.expire !== undefined) {
-        const nextExpire = num(u.expire);
+        const nextExpire = parseExpireSec(u.expire);
         CTX.expireRaw = nextExpire > 0 ? String(nextExpire) : "";
         CTX.expire = nextExpire;
         if (nextExpire > 0) {
-            CTX.remainingDays = Math.max(0, Math.ceil((nextExpire - Date.now() / 1000) / 86400));
+            const remSec = Math.max(0, nextExpire - Date.now() / 1000);
+            CTX.remainingDays = remSec > 0 ? Math.max(1, Math.round(remSec / 86400)) : 0;
         } else if (u.status !== "on_hold" && CTX.status !== "on_hold") {
             CTX.remainingDays = 0;
         }
@@ -1179,7 +1321,13 @@ function fetchSubInfo(force = false) {
                 sawHttpResponse = true;
                 if (!res.ok) continue;
                 const data = await res.json();
+                lastInfoData = data;
+                lastInfoOk = true;
                 if (data && data.user) applyUserInfo(data.user);
+                if (vpnView && typeof vpnView.applyData === "function") vpnView.applyData(data);
+                if (appsView && typeof appsView.setProtocols === "function") {
+                    appsView.setProtocols(collectVpnProtocols(CTX, data));
+                }
                 return { data, networkError: false };
             } catch (_) {}
         }
@@ -1326,6 +1474,7 @@ async function init() {
                     closeLangMenu();
                     closeThemeMenu();
                     closeSubFormatMenu();
+                    if (appsView) appsView.close();
                 },
             });
         } catch (err) { console.error("[aurora] push failed:", err); }
@@ -1383,20 +1532,47 @@ async function init() {
                         usageSnapshot = snap || { daily: null, hourly: null };
                         renderReset();
                     },
+                    onWorkingUrl: (workingUrl) => {
+                        const link = $("#usage-link");
+                        if (link && workingUrl) {
+                            link.href = workingUrl;
+                            setHidden(link, false);
+                        }
+                    },
                 });
                 usageView.start();
             } catch (err) { console.error("[aurora] usage failed:", err); }
         };
-        const usageSentinel = $("#usage-sentinel");
-        if ("IntersectionObserver" in window && usageSentinel) {
-            const io = new IntersectionObserver((entries) => {
-                if (entries[0].isIntersecting) { mountUsageOnce(); io.disconnect(); }
-            }, { rootMargin: "200px" });
-            io.observe(usageSentinel);
-        } else { mountUsageOnce(); }
+        const observeMount = (sentinel, mountFn) => {
+            let done = false;
+            let io = null;
+            const trigger = () => {
+                if (done) return;
+                done = true;
+                if (io) io.disconnect();
+                window.removeEventListener("scroll", onScroll);
+                mountFn();
+            };
+            const onScroll = () => {
+                if (sentinel && sentinel.getBoundingClientRect().top <= (window.innerHeight || 900) + 250) {
+                    trigger();
+                }
+            };
+            if ("IntersectionObserver" in window && sentinel) {
+                io = new IntersectionObserver((entries) => {
+                    if (entries.some((e) => e.isIntersecting || e.boundingClientRect.top <= (window.innerHeight || 900) + 250)) {
+                        trigger();
+                    }
+                }, { rootMargin: "250px" });
+                io.observe(sentinel);
+                window.addEventListener("scroll", onScroll, { passive: true });
+            } else {
+                trigger();
+            }
+        };
+        observeMount($("#usage-sentinel"), mountUsageOnce);
 
-        // Lazy-mount VPN card when it scrolls near the viewport.
-        const vpnCard = $("#vpn-card");
+        // Lazy-mount VPN card when it scrolls near (or past) the viewport.
         const mountVpnOnce = () => {
             if (vpnView) return;
             try {
@@ -1405,24 +1581,42 @@ async function init() {
                     ovpnLinks: CTX.ovpnLinks,
                     wgLinks: CTX.wgLinks,
                     awgLinks: CTX.awgLinks,
+                    initialData: lastInfoData,
                     fetchInfo: () => fetchSubInfo(false),
+                    onProtocols: (protos) => {
+                        if (appsView && typeof appsView.setProtocols === "function") {
+                            appsView.setProtocols(protos);
+                        }
+                    },
                     t,
                     lang: () => lang,
                 });
                 vpnView.start();
             } catch (err) { console.error("[aurora] vpn failed:", err); }
         };
-        const vpnSentinel = $("#vpn-sentinel");
-        if ("IntersectionObserver" in window && vpnSentinel) {
-            const io = new IntersectionObserver((entries) => {
-                if (entries[0].isIntersecting) { mountVpnOnce(); io.disconnect(); }
-            }, { rootMargin: "200px" });
-            io.observe(vpnSentinel);
-        } else { mountVpnOnce(); }
+        observeMount($("#vpn-sentinel"), mountVpnOnce);
 
+        const hasXhttp = hasXhttpConfig(CTX.links);
         loadAppsCatalogue().then((apps) => {
             try {
-                appsView = mountApps({ apps, subUrl: CTX.subUrl, username: CTX.username, t });
+                const initialVpn = vpnView && typeof vpnView.getActiveProtocols === "function"
+                    ? vpnView.getActiveProtocols()
+                    : collectVpnProtocols(CTX, lastInfoData);
+                appsView = mountApps({
+                    apps,
+                    subUrl: CTX.subUrl,
+                    username: CTX.username || CTX.brandName,
+                    hasXhttp,
+                    activeVpnProtocols: initialVpn,
+                    lang: () => lang,
+                    t,
+                    onCloseMenus: () => {
+                        closeLangMenu();
+                        closeThemeMenu();
+                        closeSubFormatMenu();
+                        if (pushView) pushView.close();
+                    },
+                });
             } catch (err) { console.error("[aurora] apps failed:", err); }
         });
 
@@ -1437,8 +1631,10 @@ async function init() {
     }
 }
 
-if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", init);
-} else {
-    init();
+if (typeof document !== "undefined") {
+    if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", init);
+    } else {
+        init();
+    }
 }

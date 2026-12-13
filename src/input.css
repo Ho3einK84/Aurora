@@ -586,7 +586,7 @@ html[dir="rtl"] .gradient-text {
       inset 0 1px 0 0 rgba(255, 255, 255, 0.08),
       0 20px 48px rgba(0, 0, 0, 0.48);
   }
-  .pop-menu:not([hidden]) {
+  .pop-menu:not([hidden]):not(.toast-pill) {
     animation: aurora-pop 0.16s cubic-bezier(0.2, 0.8, 0.2, 1);
     transform-origin: top var(--pop-origin, right);
   }
@@ -646,7 +646,16 @@ html[dir="rtl"] .gradient-text {
     color: #3b82f6;
   }
 
-  /* Modals & Mobile bottom sheets */
+  /* Modals & Mobile bottom sheets (with native scroll-chaining containment;
+     overrides DaisyUI v5's `.modal { overflow: clip }` which disables overscroll-behavior) */
+  dialog:modal {
+    overflow: hidden;
+    overscroll-behavior: contain;
+  }
+  dialog::backdrop {
+    overflow: hidden;
+    overscroll-behavior: contain;
+  }
   .modal[open],
   .modal.modal-open {
     -webkit-backdrop-filter: blur(10px) saturate(130%);
@@ -660,6 +669,7 @@ html[dir="rtl"] .gradient-text {
     box-shadow:
       inset 0 1px 0 color-mix(in oklch, white 8%, transparent),
       0 24px 54px -16px oklch(0% 0 0 / 0.65);
+    max-height: 88vh;
     max-height: 88dvh;
     overflow-y: auto;
   }
@@ -1011,6 +1021,80 @@ html[dir="rtl"] .gradient-text {
     border-color: #3b82f6;
     color: #ffffff;
     box-shadow: 0 2px 8px rgba(37, 99, 235, 0.35);
+  }
+
+  /* Recommended Apps 2.0 — rows, badges & all-versions modal items */
+  .app-row {
+    transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+  }
+  .app-row:focus-visible {
+    outline: 2px solid color-mix(in oklch, var(--color-primary) 65%, transparent);
+    outline-offset: 1px;
+  }
+  .app-rec-star {
+    display: inline-grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 1.05rem;
+    height: 1.05rem;
+    border-radius: 9999px;
+    background: color-mix(in oklch, var(--color-primary) 15%, transparent);
+    border: 1px solid color-mix(in oklch, var(--color-primary) 28%, transparent);
+    color: var(--color-primary);
+    font-size: 0.65rem;
+    line-height: 1;
+  }
+  [data-theme="rebecca"] .app-rec-star {
+    background: rgba(37, 99, 235, 0.2);
+    border-color: rgba(59, 130, 246, 0.35);
+    color: #60a5fa;
+  }
+  .app-badge {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    padding: 0.1rem 0.42rem;
+    border-radius: 9999px;
+    font-size: 10px;
+    font-weight: 600;
+    line-height: 1.35;
+    white-space: nowrap;
+  }
+  .app-badge-rec {
+    background: color-mix(in oklch, var(--color-primary) 14%, transparent);
+    border: 1px solid color-mix(in oklch, var(--color-primary) 28%, transparent);
+    color: var(--color-primary);
+  }
+  .app-badge-paid {
+    background: color-mix(in oklch, var(--color-warning) 14%, transparent);
+    border: 1px solid color-mix(in oklch, var(--color-warning) 28%, transparent);
+    color: var(--color-warning);
+  }
+  [data-theme="rebecca"] .app-badge-rec {
+    background: rgba(37, 99, 235, 0.18);
+    border-color: rgba(59, 130, 246, 0.35);
+    color: #60a5fa;
+  }
+  .app-dl-item {
+    transition: border-color 0.18s ease, background-color 0.18s ease, transform 0.14s ease;
+  }
+  .app-dl-item:active {
+    transform: scale(0.99);
+  }
+  .app-dl-item:focus-visible {
+    outline: 2px solid color-mix(in oklch, var(--color-primary) 65%, transparent);
+    outline-offset: 1px;
+  }
+  .app-dl-item.is-best {
+    border-color: color-mix(in oklch, var(--color-primary) 34%, transparent);
+    background: color-mix(in oklch, var(--color-primary) 7%, color-mix(in oklch, var(--color-base-200) 70%, transparent));
+  }
+  [data-theme="auroralight"] .app-dl-item.is-best {
+    background: color-mix(in oklch, var(--color-primary) 6%, white 92%);
+  }
+  [data-theme="rebecca"] .app-dl-item.is-best {
+    border-color: #2563eb;
+    background: #181818;
   }
 
   /* Toolbar toggles (group / select) when engaged */
@@ -1581,6 +1665,9 @@ html[dir="rtl"] .gradient-text {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
   .reveal,
   .ring-fill,
   .usage-fill,
@@ -1594,7 +1681,7 @@ html[dir="rtl"] .gradient-text {
   }
   .online-dot,
   .aurora-skeleton,
-  .pop-menu:not([hidden]),
+  .pop-menu:not([hidden]):not(.toast-pill),
   .toast-pill.toast-in,
   .usage-readout,
   .alerts-spinner {

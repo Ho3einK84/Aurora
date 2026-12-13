@@ -26,7 +26,7 @@
 
 import {
     escapeHtml, escapeAttr, generateWgConf, downloadTextFile,
-    safeFileName, generatePbkEntry, generatePbkFile, generateGreCli,
+    safeFileName, generatePbkEntry, generatePbkFile, generateGreCli, parseProxyUriParts,
 } from "./format.js";
 import { configLabel } from "./configs.js";
 import { $, $$, setHidden, copyText, toast, flashCopyIcon, scrollTabIntoView } from "./ui.js";
@@ -93,7 +93,49 @@ export function ovpnLabel(url) {
 }
 
 const clean = (v) => (typeof v === "string" ? v.trim() : "");
-const isSafeDownloadUrl = (u) => /^(?:https?:\/\/|\/)/i.test(clean(u));
+const isSafeDownloadUrl = (u) => /^(?:https?:\/\/|\/(?!\/))/i.test(clean(u));
+
+/**
+ * Rewrite cross-origin panel download URLs (`.ovpn` / `.conf`) onto the active
+ * shared-hosting proxy origin + subdirectory prefix when Aurora is served via
+ * `hosting/index.php` on a different origin than `ctx.subUrl`.
+ */
+export function rewriteProxyAssetUrl(rawUrl, subUrl, curHref) {
+    const s = clean(rawUrl);
+    if (!s || !/^https?:\/\//i.test(s) || !subUrl || !curHref) return s;
+    try {
+        const asset = new URL(s);
+        const sub = new URL(subUrl);
+        const cur = new URL(curHref);
+        if (!/^https?:$/i.test(cur.protocol)) return s;
+        if (asset.origin === cur.origin) return s;
+        if (asset.origin !== sub.origin) return s;
+        const subPath = sub.pathname.replace(/\/+$/, "");
+        const curPath = cur.pathname.replace(/\/+$/, "");
+        if (subPath && asset.pathname.startsWith(subPath + "/")) {
+            const tail = asset.pathname.slice(subPath.length);
+            return curPath + tail + asset.search;
+        }
+        return s;
+    } catch (_) {
+        return s;
+    }
+}
+
+function enrichFromWgUri(item) {
+    if (!item || !item.link || !/^(?:wireguard|amneziawg|awg):\/\//i.test(item.link)) return item;
+    try {
+        const parts = parseProxyUriParts(item.link);
+        if (!parts) return item;
+        if (!item.server && parts.host) item.server = parts.host;
+        if (!item.port && parts.port) item.port = parts.port;
+        const addr = parts.getParam("address") || parts.getParam("ip");
+        if (!item.clientAddress && addr) item.clientAddress = addr.trim();
+        const pub = parts.getParam("publickey");
+        if (!item.serverPublicKey && pub) item.serverPublicKey = pub.trim().replace(/\s/g, "+");
+    } catch (_) { /* keep existing fields */ }
+    return item;
+}
 
 function normOvpn(url) {
     url = clean(url);
@@ -155,7 +197,7 @@ function normRemoteAccess(row) {
 
 function normAwg(row) {
     if (!row || typeof row !== "object") return null;
-    const item = {
+    const item = enrichFromWgUri({
         downloadUrl: clean(row.download_url),
         link: clean(row.link),
         body: clean(row.body),
@@ -166,13 +208,13 @@ function normAwg(row) {
         clientAddress: clean(row.client_address),
         clientPublicKey: clean(row.client_public_key),
         serverPublicKey: clean(row.server_public_key),
-    };
+    });
     return item.downloadUrl || item.link || item.body || item.server ? item : null;
 }
 
 function normWg(row) {
     if (!row || typeof row !== "object") return null;
-    const item = {
+    const item = enrichFromWgUri({
         downloadUrl: clean(row.download_url),
         link: clean(row.link),
         body: clean(row.body),
@@ -183,7 +225,7 @@ function normWg(row) {
         clientAddress: clean(row.client_address),
         clientPublicKey: clean(row.client_public_key),
         serverPublicKey: clean(row.server_public_key),
-    };
+    });
     return item.downloadUrl || item.link || item.body || item.server ? item : null;
 }
 
@@ -278,12 +320,40 @@ export function mountVpn(deps) {
     let ikev2 = [];
     let anyconnect = [];
     let activeTab = "";
+    let lastLoadFailed = false;
     const revealed = new Set(); // "tab:index:field" keys of unmasked secrets
 
     const card = $("#vpn-card");
     const tabsEl = $("#vpn-tabs");
     const listEl = $("#vpn-list");
     const noteEl = $("#vpn-note");
+
+    const proxyHref = (rawUrl) => rewriteProxyAssetUrl(
+        rawUrl,
+        ctx && ctx.subUrl,
+        typeof location !== "undefined" ? location.href : ""
+    );
+
+    function persistCache(data) {
+        if (!data || typeof data !== "object") return;
+        storeSet(cacheKey, JSON.stringify({
+            openvpn: { downloads: ovpn.map((o) => o.url) },
+            wireguard: data.wireguard || {},
+            amneziawg: data.amneziawg || {},
+            sstp: data.sstp || [],
+            gre: data.gre || [],
+            l2tp: data.l2tp || [],
+            pptp: data.pptp || [],
+            ikev2: data.ikev2 || [],
+            anyconnect: data.anyconnect || [],
+        }), { noCookie: true });
+    }
+
+    function notifyProtocols() {
+        if (typeof deps.onProtocols === "function") {
+            try { deps.onProtocols(getActiveProtocols()); } catch (_) {}
+        }
+    }
 
     /* ---- data ---- */
 
@@ -395,27 +465,23 @@ export function mountVpn(deps) {
                 data = await res.json();
             }
             if (!data) {
-                if (networkError) throw new Error("network error");
+                if (networkError) {
+                    lastLoadFailed = true;
+                    throw new Error("network error");
+                }
                 return;
             }
+            lastLoadFailed = false;
             if (applyInfo(data)) {
-                storeSet(cacheKey, JSON.stringify({
-                    openvpn: { downloads: ovpn.map((o) => o.url) },
-                    wireguard: data.wireguard || {},
-                    amneziawg: data.amneziawg || {},
-                    sstp: data.sstp || [],
-                    gre: data.gre || [],
-                    l2tp: data.l2tp || [],
-                    pptp: data.pptp || [],
-                    ikev2: data.ikev2 || [],
-                    anyconnect: data.anyconnect || [],
-                }), { noCookie: true });
+                persistCache(data);
             }
         } catch (_) {
+            lastLoadFailed = true;
             // Only fall back to cached VPN data on genuine network failure / offline.
             try { applyInfo(JSON.parse(storeGet(cacheKey))); }
             catch (_) { /* nothing cached — keep island-derived state */ }
         }
+        notifyProtocols();
     }
 
     /* ---- rendering ---- */
@@ -433,6 +499,7 @@ export function mountVpn(deps) {
     ];
 
     const availableTabs = () => TABS.filter(([, , count]) => count() > 0);
+    const getActiveProtocols = () => availableTabs().map(([id]) => id);
 
     function renderTabs(tabs, smooth = false) {
         if (tabs.length <= 1) {
@@ -445,7 +512,7 @@ export function mountVpn(deps) {
             `<button type="button" role="tab" class="filter-pill${id === activeTab ? " active" : ""}" ` +
             `aria-selected="${id === activeTab}" data-vpn-tab="${escapeAttr(id)}">${escapeHtml(label)}</button>`
         ).join("");
-        $$("#vpn-tabs [data-vpn-tab]", tabsEl).forEach((btn) => {
+        $$("[data-vpn-tab]", tabsEl).forEach((btn) => {
             btn.addEventListener("click", () => {
                 activeTab = btn.getAttribute("data-vpn-tab");
                 revealed.clear();
@@ -484,7 +551,8 @@ export function mountVpn(deps) {
     }
 
     function ovpnRow(profile) {
-        const safeUrl = isSafeDownloadUrl(profile.url);
+        const dlHref = proxyHref(profile.url);
+        const safeUrl = isSafeDownloadUrl(dlHref);
         return `<div class="group sub-tile row-hover rounded-xl">` +
             `<div class="flex items-center gap-2.5 p-2.5 sm:gap-3 sm:p-3">` +
             `<div class="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-primary/20 bg-primary/10 text-[10px] font-semibold text-primary">OVPN</div>` +
@@ -495,7 +563,7 @@ export function mountVpn(deps) {
             `<button type="button" class="btn btn-circle btn-ghost btn-sm shrink-0" data-copy="${escapeAttr(profile.url)}" aria-label="${escapeAttr(t("copy"))}" title="${escapeAttr(t("copy"))}">` +
             `<i class="ph ph-copy text-lg"></i></button>` +
             (safeUrl
-                ? `<a class="btn btn-sm btn-primary h-8 min-h-0 shrink-0 gap-1.5 rounded-lg px-2.5 text-xs font-medium sm:px-3" href="${escapeAttr(profile.url)}" download ` +
+                ? `<a class="btn btn-sm btn-primary h-8 min-h-0 shrink-0 gap-1.5 rounded-lg px-2.5 text-xs font-medium sm:px-3" href="${escapeAttr(dlHref)}" download ` +
                   `aria-label="${escapeAttr(t("ovpn_download"))}" title="${escapeAttr(t("ovpn_download"))}">` +
                   `<i class="ph ph-download-simple text-base"></i><span class="hidden sm:inline">${escapeHtml(t("ovpn_download"))}</span></a>`
                 : "") +
@@ -517,10 +585,11 @@ export function mountVpn(deps) {
                 `aria-label="${escapeAttr(t("copy_config"))}" title="${escapeAttr(t("copy_config"))}"><i class="ph ph-file-text text-base"></i></button>`
             );
         }
-        if (profile.downloadUrl && isSafeDownloadUrl(profile.downloadUrl)) {
+        const dlHref = proxyHref(profile.downloadUrl);
+        if (dlHref && isSafeDownloadUrl(dlHref)) {
             primaryBtns.push(
                 `<a class="btn btn-sm btn-primary h-8 min-h-0 flex-1 gap-1.5 rounded-lg px-3 text-xs font-medium sm:flex-initial" ` +
-                `href="${escapeAttr(profile.downloadUrl)}" download aria-label="${escapeAttr(t("download_conf"))}" title="${escapeAttr(t("download_conf"))}">` +
+                `href="${escapeAttr(dlHref)}" download aria-label="${escapeAttr(t("download_conf"))}" title="${escapeAttr(t("download_conf"))}">` +
                 `<i class="ph ph-download-simple text-base"></i>` +
                 `<span class="truncate">${escapeHtml(t("download_conf"))}</span></a>`
             );
@@ -542,6 +611,16 @@ export function mountVpn(deps) {
         const actionsBar = (iconBtns.length || primaryBtns.length)
             ? `<div class="flex shrink-0 items-center gap-1.5">${primaryBtns.join("")}${iconBtns.join("")}</div>`
             : "";
+        const fieldsHtml = [
+            fieldRow("vpn_server", profile.server, { icon: "ph-hard-drives", key: `wg:${i}:server` }),
+            profile.address && profile.address !== profile.server
+                ? fieldRow("wg_address", profile.address, { icon: "ph-globe", key: `wg:${i}:address` })
+                : "",
+            fieldRow("wg_port", profile.port ? String(profile.port) : "", { icon: "ph-plug", key: `wg:${i}:port` }),
+            fieldRow("wg_client_address", profile.clientAddress, { icon: "ph-network", key: `wg:${i}:clientAddr` }),
+            fieldRow("wg_client_pubkey", profile.clientPublicKey, { icon: "ph-key", key: `wg:${i}:clientPub` }),
+            fieldRow("wg_server_pubkey", profile.serverPublicKey, { icon: "ph-lock-key", key: `wg:${i}:serverPub` }),
+        ].filter(Boolean).join("");
         return `<div class="group sub-tile rounded-xl">` +
             `<div class="flex flex-col gap-2.5 p-2.5 sm:flex-row sm:items-center sm:gap-3 sm:p-3">` +
             `<div class="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">` +
@@ -556,16 +635,10 @@ export function mountVpn(deps) {
             `</div></div>` +
             actionsBar +
             `</div>` +
-            `<div class="grid grid-cols-1 gap-2 px-2.5 pb-2.5 sm:grid-cols-2 sm:px-3 sm:pb-3">` +
-            fieldRow("vpn_server", profile.server, { icon: "ph-hard-drives", key: `wg:${i}:server` }) +
-            (profile.address && profile.address !== profile.server
-                ? fieldRow("wg_address", profile.address, { icon: "ph-globe", key: `wg:${i}:address` })
+            (fieldsHtml
+                ? `<div class="grid grid-cols-1 gap-2 px-2.5 pb-2.5 sm:grid-cols-2 sm:px-3 sm:pb-3">${fieldsHtml}</div>`
                 : "") +
-            fieldRow("wg_port", profile.port ? String(profile.port) : "", { icon: "ph-plug", key: `wg:${i}:port` }) +
-            fieldRow("wg_client_address", profile.clientAddress, { icon: "ph-network", key: `wg:${i}:clientAddr` }) +
-            fieldRow("wg_client_pubkey", profile.clientPublicKey, { icon: "ph-key", key: `wg:${i}:clientPub` }) +
-            fieldRow("wg_server_pubkey", profile.serverPublicKey, { icon: "ph-lock-key", key: `wg:${i}:serverPub` }) +
-            `</div></div>`;
+            `</div>`;
     }
 
     function awgRow(profile, i) {
@@ -583,10 +656,11 @@ export function mountVpn(deps) {
                 `aria-label="${escapeAttr(t("copy_config"))}" title="${escapeAttr(t("copy_config"))}"><i class="ph ph-file-text text-base"></i></button>`
             );
         }
-        if (profile.downloadUrl && isSafeDownloadUrl(profile.downloadUrl)) {
+        const dlHref = proxyHref(profile.downloadUrl);
+        if (dlHref && isSafeDownloadUrl(dlHref)) {
             primaryBtns.push(
                 `<a class="btn btn-sm btn-primary h-8 min-h-0 flex-1 gap-1.5 rounded-lg px-3 text-xs font-medium sm:flex-initial" ` +
-                `href="${escapeAttr(profile.downloadUrl)}" download aria-label="${escapeAttr(t("download_conf"))}" title="${escapeAttr(t("download_conf"))}">` +
+                `href="${escapeAttr(dlHref)}" download aria-label="${escapeAttr(t("download_conf"))}" title="${escapeAttr(t("download_conf"))}">` +
                 `<i class="ph ph-download-simple text-base"></i>` +
                 `<span class="truncate">${escapeHtml(t("download_conf"))}</span></a>`
             );
@@ -600,6 +674,16 @@ export function mountVpn(deps) {
         const actionsBar = (iconBtns.length || primaryBtns.length)
             ? `<div class="flex shrink-0 items-center gap-1.5">${primaryBtns.join("")}${iconBtns.join("")}</div>`
             : "";
+        const fieldsHtml = [
+            fieldRow("vpn_server", profile.server, { icon: "ph-hard-drives", key: `awg:${i}:server` }),
+            profile.address && profile.address !== profile.server
+                ? fieldRow("wg_address", profile.address, { icon: "ph-globe", key: `awg:${i}:address` })
+                : "",
+            fieldRow("wg_port", profile.port ? String(profile.port) : "", { icon: "ph-plug", key: `awg:${i}:port` }),
+            fieldRow("wg_client_address", profile.clientAddress, { icon: "ph-network", key: `awg:${i}:clientAddr` }),
+            fieldRow("wg_client_pubkey", profile.clientPublicKey, { icon: "ph-key", key: `awg:${i}:clientPub` }),
+            fieldRow("wg_server_pubkey", profile.serverPublicKey, { icon: "ph-lock-key", key: `awg:${i}:serverPub` }),
+        ].filter(Boolean).join("");
         return `<div class="group sub-tile rounded-xl">` +
             `<div class="flex flex-col gap-2.5 p-2.5 sm:flex-row sm:items-center sm:gap-3 sm:p-3">` +
             `<div class="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">` +
@@ -614,16 +698,10 @@ export function mountVpn(deps) {
             `</div></div>` +
             actionsBar +
             `</div>` +
-            `<div class="grid grid-cols-1 gap-2 px-2.5 pb-2.5 sm:grid-cols-2 sm:px-3 sm:pb-3">` +
-            fieldRow("vpn_server", profile.server, { icon: "ph-hard-drives", key: `awg:${i}:server` }) +
-            (profile.address && profile.address !== profile.server
-                ? fieldRow("wg_address", profile.address, { icon: "ph-globe", key: `awg:${i}:address` })
+            (fieldsHtml
+                ? `<div class="grid grid-cols-1 gap-2 px-2.5 pb-2.5 sm:grid-cols-2 sm:px-3 sm:pb-3">${fieldsHtml}</div>`
                 : "") +
-            fieldRow("wg_port", profile.port ? String(profile.port) : "", { icon: "ph-plug", key: `awg:${i}:port` }) +
-            fieldRow("wg_client_address", profile.clientAddress, { icon: "ph-network", key: `awg:${i}:clientAddr` }) +
-            fieldRow("wg_client_pubkey", profile.clientPublicKey, { icon: "ph-key", key: `awg:${i}:clientPub` }) +
-            fieldRow("wg_server_pubkey", profile.serverPublicKey, { icon: "ph-lock-key", key: `awg:${i}:serverPub` }) +
-            `</div></div>`;
+            `</div>`;
     }
 
     function credsRow(item, tab, index) {
@@ -746,7 +824,7 @@ export function mountVpn(deps) {
             : [];
         const allPbkHeader = tabPbkItems.filter((item) => item && item.server).length > 1
             ? `<div class="flex items-center justify-end pb-1">` +
-              `<button class="btn btn-xs btn-ghost glass gap-1 rounded-xl font-semibold text-primary" data-dl-all-pbk="${escapeAttr(activeTab)}">` +
+              `<button type="button" class="btn btn-xs btn-ghost glass gap-1 rounded-xl font-semibold text-primary" data-dl-all-pbk="${escapeAttr(activeTab)}">` +
               `<i class="ph ph-windows-logo text-sm"></i>` +
               `<span>${escapeHtml(t("download_all_pbk"))}</span>` +
               `</button></div>`
@@ -775,7 +853,7 @@ export function mountVpn(deps) {
                     downloadTextFile(conf, safeFileName(profile.name, "wireguard", ".conf"));
                     toast(t("export_done"));
                 } else {
-                    toast(t("qr_error"), "error");
+                    toast(t("download_failed"), "error");
                 }
             });
         });
@@ -789,7 +867,7 @@ export function mountVpn(deps) {
                     downloadTextFile(conf, safeFileName(profile.name, "amneziawg", ".conf"));
                     toast(t("export_done"));
                 } else {
-                    toast(t("qr_error"), "error");
+                    toast(t("download_failed"), "error");
                 }
             });
         });
@@ -876,10 +954,27 @@ export function mountVpn(deps) {
 
     return {
         async start() {
-            render(); // island-derived .ovpn links paint immediately
+            if (deps.initialData) applyInfo(deps.initialData);
+            render(); // island-derived + any already-fetched /info links paint immediately
+            if (deps.initialData || getActiveProtocols().length) notifyProtocols();
             await load();
             render();
         },
+        applyData(data) {
+            if (!data || typeof data !== "object") return;
+            lastLoadFailed = false;
+            if (applyInfo(data)) {
+                persistCache(data);
+                render(false);
+                notifyProtocols();
+            }
+        },
+        async refreshIfNeeded() {
+            if (!lastLoadFailed) return;
+            await load();
+            render(false);
+        },
+        getActiveProtocols,
         rerender() { render(false); },
     };
 }

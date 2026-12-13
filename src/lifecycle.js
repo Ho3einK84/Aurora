@@ -148,17 +148,18 @@ function sortByTimeAsc(rows) {
  */
 export function trimPreCreationZeros(rows, createdAtRaw) {
     if (!Array.isArray(rows) || !rows.length || !createdAtRaw) return rows || [];
+    const sorted = sortByTimeAsc(rows);
     const cd = parsePanelDate(createdAtRaw);
-    if (!cd) return rows;
+    if (!cd) return sorted;
     const createdUtcDay = Date.UTC(cd.getUTCFullYear(), cd.getUTCMonth(), cd.getUTCDate());
     let firstIdx = 0;
-    while (firstIdx < rows.length - 1) {
-        if (usageValOf(rows[firstIdx]) > 0) break;
-        const rowUtcDay = utcDayStartMs(rows[firstIdx]);
+    while (firstIdx < sorted.length - 1) {
+        if (usageValOf(sorted[firstIdx]) > 0) break;
+        const rowUtcDay = utcDayStartMs(sorted[firstIdx]);
         if (!isNaN(rowUtcDay) && rowUtcDay >= createdUtcDay) break;
         firstIdx++;
     }
-    return firstIdx > 0 ? rows.slice(firstIdx) : rows;
+    return firstIdx > 0 ? sorted.slice(firstIdx) : sorted;
 }
 
 /**
@@ -170,9 +171,10 @@ export function trimPreCreationZeros(rows, createdAtRaw) {
  */
 export function trimCycleZeros(rows, ctx) {
     if (!Array.isArray(rows) || !rows.length) return [];
+    const sorted = sortByTimeAsc(rows);
     const trimmedByCreation = ctx && ctx.createdAt
-        ? trimPreCreationZeros(rows, ctx.createdAt)
-        : rows;
+        ? trimPreCreationZeros(sorted, ctx.createdAt)
+        : sorted;
     if (!hasPriorReset(ctx)) return trimmedByCreation;
 
     let firstNonZero = -1;
@@ -510,7 +512,7 @@ export function computeBurnRate(dailyRows, opts = {}) {
  */
 export function computeEffectiveDays(rows, ctx, nowMs = Date.now()) {
     if (!Array.isArray(rows) || !rows.length) return 1;
-    const active = trimCycleZeros(rows, ctx);
+    const active = trimCycleZeros(sortByTimeAsc(rows), ctx);
     if (!active.length) return 1;
 
     const nowDate = new Date(nowMs);

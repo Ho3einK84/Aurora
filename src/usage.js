@@ -226,14 +226,19 @@ export function mountUsage(deps) {
                 } catch (_) {}
             }
             if (!res) throw new Error("usage fetch failed");
+            if (typeof deps.onWorkingUrl === "function") {
+                try { deps.onWorkingUrl(workingBase); } catch (_) {}
+            }
             const ctype = (res.headers.get("content-type") || "").toLowerCase();
             const body = await res.text();
             let arr = null;
             let parsed = null;
+            let isJsonResponse = false;
             if (ctype.includes("application/json") || /^\s*[[{]/.test(body)) {
                 try {
                     parsed = JSON.parse(body);
                     arr = pickUsageArray(parsed);
+                    isJsonResponse = parsed != null;
                 } catch (_) {
                     const scraped = parseUsageFromHtml(body);
                     if (scraped) ({ arr, parsed } = scraped);
@@ -246,7 +251,7 @@ export function mountUsage(deps) {
                 history = arr;
                 let hRows = pickHourlyUsage(parsed);
                 // Rebecca 1.8.0 only emits `hourly_usages` when `start` & `end` share the same UTC date.
-                if (!hRows && ctype.includes("application/json")) {
+                if (!hRows && isJsonResponse) {
                     hRows = await fetchRollingHourly(workingBase);
                 }
                 hourly = hRows;
@@ -428,7 +433,7 @@ export function mountUsage(deps) {
             bars += `<g class="usage-bar-group" tabindex="0" role="graphics-symbol" aria-label="${escapeAttr(tip)}" data-tip="${escapeAttr(tip)}" data-cx="${cx.toFixed(1)}">` +
                 `<rect class="usage-bar-hit" x="${slotX.toFixed(2)}" y="${topPad}" width="${step.toFixed(2)}" height="${plotH}" rx="3" />` +
                 `<path class="usage-bar-rect${isPeak ? " is-peak" : ""}${v <= 0 ? " is-zero" : ""}" d="${topRoundedBarPath(x, y, barW, h, plotBottom)}" />` +
-                `<title>${escapeHtml(tip)}</title></g>`;
+                `</g>`;
         });
 
         const first = dateOf(rows[0]);
@@ -819,6 +824,11 @@ export function mountUsage(deps) {
             wireRangePills();
             wireChartResize();
             startAutoRefresh();
+        },
+        async refreshIfNeeded() {
+            if (history !== null && !stale) return;
+            await load();
+            render();
         },
         rerender: render,
     };

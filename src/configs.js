@@ -120,7 +120,7 @@ const COUNTRIES = {
     GE: "Georgia", KZ: "Kazakhstan", LT: "Lithuania", LV: "Latvia", EE: "Estonia",
 };
 
-// Name/alias needles → code, longest first so "Iran" can't shadow "Ireland".
+// Name/alias needles → pre-compiled regex + code, longest first so "Iran" can't shadow "Ireland".
 const COUNTRY_NEEDLES = (() => {
     const extra = {
         "united states": "US", unitedstates: "US", usa: "US", america: "US",
@@ -130,11 +130,34 @@ const COUNTRY_NEEDLES = (() => {
         "hong kong": "HK", hongkong: "HK",
         "saudi arabia": "SA", saudiarabia: "SA",
         emirates: "AE", uae: "AE",
+        // Persian country names & common spellings
+        "ایالات متحده": "US", "آمریکا": "US", "امریکا": "US",
+        "انگلستان": "GB", "انگلیس": "GB", "بریتانیا": "GB",
+        "آلمان": "DE", "المان": "DE",
+        "هلند": "NL", "فرانسه": "FR", "فنلاند": "FI",
+        "سوئد": "SE", "نروژ": "NO", "دانمارک": "DK", "ایرلند": "IE", "ایسلند": "IS",
+        "سوئیس": "CH", "سوییس": "CH", "اتریش": "AT", "بلژیک": "BE",
+        "ایتالیا": "IT", "اسپانیا": "ES", "پرتغال": "PT",
+        "لهستان": "PL", "چک": "CZ", "رومانی": "RO", "روسیه": "RU", "اوکراین": "UA",
+        "ترکیه": "TR", "امارات": "AE", "قطر": "QA", "عربستان": "SA", "ایران": "IR",
+        "هند": "IN", "سنگاپور": "SG", "ژاپن": "JP", "کره جنوبی": "KR", "کره": "KR",
+        "هنگ کنگ": "HK", "تایوان": "TW", "چین": "CN",
+        "استرالیا": "AU", "کانادا": "CA", "برزیل": "BR",
+        "ارمنستان": "AM", "آذربایجان": "AZ", "گرجستان": "GE", "قزاقستان": "KZ",
     };
     const map = new Map();
     for (const [code, name] of Object.entries(COUNTRIES)) map.set(name.toLowerCase(), code);
     for (const [needle, code] of Object.entries(extra)) map.set(needle, code);
-    return [...map.entries()].sort((a, b) => b[0].length - a[0].length);
+    return [...map.entries()]
+        .sort((a, b) => b[0].length - a[0].length)
+        .map(([needle, code]) => {
+            const esc = needle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+            const isAscii = /^[a-z\s\u00c0-\u024f]+$/i.test(needle);
+            const re = isAscii
+                ? new RegExp("(^|[^a-z])" + esc + "([^a-z]|$)", "i")
+                : new RegExp("(^|[^\\u0600-\\u06FF])" + esc + "([^\\u0600-\\u06FF]|$)");
+            return { re, code };
+        });
 })();
 
 // Unambiguous uppercase 2-letter server country tokens (excludes common English words & protocol codes like IN, IT, IS, NO, WS, SS, TR, WG).
@@ -163,16 +186,15 @@ export function normSearch(str) {
         .replace(/ك/g, "ک");
 }
 
-/** Detect the server country from a remark: flag emoji first, then name/alias, then safe uppercase ISO code. */
+/** Detect the server country from a remark: flag emoji first, then name/alias (EN/FA), then safe uppercase ISO code. */
 export function countryOf(label) {
     const raw = String(label || "");
     const fromFlag = codeFromFlag(raw);
     if (fromFlag) return { code: fromFlag, name: COUNTRIES[fromFlag] || fromFlag, flag: flagOf(fromFlag) };
     const norm = raw.normalize("NFKC");
-    const low = norm.toLowerCase();
-    for (const [needle, code] of COUNTRY_NEEDLES) {
-        const esc = needle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-        if (new RegExp("(^|[^a-z])" + esc + "([^a-z]|$)", "i").test(low)) {
+    const searchable = normSearch(norm);
+    for (const { re, code } of COUNTRY_NEEDLES) {
+        if (re.test(searchable)) {
             return { code, name: COUNTRIES[code] || code, flag: flagOf(code) };
         }
     }
@@ -203,9 +225,20 @@ export function mountConfigs(deps) {
             links.push(link);
         }
     });
+    const buildSearchBase = (r) => normSearch([
+        r.name,
+        r.proto,
+        r.meta && r.meta.summary,
+        r.meta && r.meta.sni,
+        r.meta && r.meta.host,
+        r.meta && r.meta.mode,
+        r.link,
+        r.country && r.country.name,
+    ].filter(Boolean).join(" "));
+
     const rows = links.map((link, i) => {
         const name = configLabel(link) || `${t("config")} ${i + 1}`;
-        return {
+        const row = {
             link,
             i,
             name,
@@ -214,6 +247,8 @@ export function mountConfigs(deps) {
             proto: protocolOf(link),
             meta: parseConfigMeta(link),
         };
+        row.searchBase = buildSearchBase(row);
+        return row;
     });
 
     let search = "";
@@ -305,13 +340,16 @@ export function mountConfigs(deps) {
         else if (titleEl) titleEl.textContent = r.name;
         syncModalPinBtn();
         const m = r.meta || {};
+        const distinctHost = m.host && m.host !== m.sni ? m.host : "";
         const fields = [
             [t("cfg_protocol"), m.protocol, "ph-shield-check", false],
             [t("cfg_transport"), m.transport, "ph-arrows-left-right", false],
+            [t("cfg_mode"), m.mode, "ph-sliders-horizontal", false],
             [t("cfg_security"), m.security ? (m.flow ? `${m.security} (${m.flow})` : m.security) : "", "ph-lock-key", Boolean(m.flow)],
             [t("vpn_port"), m.port, "ph-plug", false],
             [t("vpn_server"), m.server, "ph-hard-drives", true],
-            [t("cfg_sni"), m.sni || m.host, "ph-globe", true],
+            [t("cfg_sni"), m.sni, "ph-globe", true],
+            [t("cfg_host"), distinctHost, "ph-globe", true],
             [t("cfg_path"), m.path, "ph-folder-simple", true],
             [t("cfg_id"), m.id || m.pbk, "ph-key", true],
             [t("cfg_raw_uri"), r.link, "ph-link-simple", true],
@@ -361,17 +399,9 @@ export function mountConfigs(deps) {
             .filter((r) => activeProto === "all" || r.proto === activeProto)
             .filter((r) => {
                 if (!q) return true;
-                if (
-                    normSearch(r.name).includes(q) ||
-                    normSearch(r.proto).includes(q) ||
-                    normSearch(r.meta && r.meta.summary).includes(q) ||
-                    normSearch(r.link).includes(q)
-                ) {
+                if (r.searchBase.includes(q)) return true;
+                if (r.country && normSearch(locCountry(r.country.code, r.country.name, curLang)).includes(q)) {
                     return true;
-                }
-                if (r.country) {
-                    if (normSearch(r.country.name).includes(q)) return true;
-                    if (normSearch(locCountry(r.country.code, r.country.name, curLang)).includes(q)) return true;
                 }
                 return false;
             })
@@ -494,7 +524,7 @@ export function mountConfigs(deps) {
                     downloadTextFile(confText, safeFileName(r.name, fallbackName, ".conf"));
                     toast(t("export_done"));
                 } else {
-                    toast(t("qr_error"), "error");
+                    toast(t("download_failed"), "error");
                 }
             });
         }
@@ -737,15 +767,6 @@ export function mountConfigs(deps) {
         else toast(t("copy_failed"), "warn");
     });
 
-    // Ctrl/Cmd+Shift+C copies everything from anywhere on the page.
-    document.addEventListener("keydown", (e) => {
-        if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "c") {
-            if (!links.length) return;
-            e.preventDefault();
-            copyText(links.join("\n")).then((ok) => toast(t(ok ? "copied" : "copy_failed"), ok ? "success" : "warn"));
-        }
-    });
-
     const disabled = !rows.length;
     setHidden($("#configs-toolbar"), disabled);
     ["#copy-all", "#config-group", "#config-select", "#config-export", "#config-export-json"].forEach((sel) => {
@@ -758,6 +779,7 @@ export function mountConfigs(deps) {
         rows.forEach((r) => {
             r.name = configLabel(r.link) || `${t("config")} ${r.i + 1}`;
             r.country = countryOf(r.name);
+            r.searchBase = buildSearchBase(r);
         });
         renderFilters();
         renderList();

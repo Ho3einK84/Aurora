@@ -24,6 +24,20 @@ const HOP_BY_HOP = [
     'upgrade',
 ];
 
+function sanitizeHeaderPart($value)
+{
+    return str_replace(["\r", "\n", "\0"], '', (string) $value);
+}
+
+function hasPathPrefix($path, $prefix)
+{
+    if ($prefix === '' || strpos($path, $prefix) !== 0) {
+        return false;
+    }
+    $next = substr($path, strlen($prefix), 1);
+    return $next === '' || $next === '/' || $next === '?' || $next === '#';
+}
+
 function abort($code, $message)
 {
     http_response_code($code);
@@ -61,20 +75,26 @@ if ($ch === false) {
     abort(500, 'Failed to initialize cURL.');
 }
 
-$method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+$method = strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET');
 $verify = !empty($config['verify_ssl']);
+$timeout = max(1, (int) ($config['timeout'] ?? 30));
 
-curl_setopt_array($ch, [
+$curlOpts = [
     CURLOPT_URL => $targetUrl,
     CURLOPT_CUSTOMREQUEST => $method,
     CURLOPT_RETURNTRANSFER => true,
-    CURLOPT_TIMEOUT => max(1, (int) ($config['timeout'] ?? 30)),
+    CURLOPT_CONNECTTIMEOUT => min(10, $timeout),
+    CURLOPT_TIMEOUT => $timeout,
     CURLOPT_FOLLOWLOCATION => false, // we handle redirects ourselves
     CURLOPT_SSL_VERIFYPEER => $verify,
     CURLOPT_SSL_VERIFYHOST => $verify ? 2 : 0,
     CURLOPT_HEADER => false,
     CURLOPT_ENCODING => '', // negotiate & decode upstream compression cleanly
-]);
+];
+if ($method === 'HEAD') {
+    $curlOpts[CURLOPT_NOBODY] = true;
+}
+curl_setopt_array($ch, $curlOpts);
 
 /* ---------------------------------------------------------- forward body */
 
@@ -91,6 +111,9 @@ $forwardHeaders = [];
 
 if (function_exists('getallheaders')) {
     $clientHeaders = getallheaders();
+    if (!is_array($clientHeaders)) {
+        $clientHeaders = [];
+    }
 } else {
     // Fallback for PHP-FPM / CGI setups where getallheaders() is unavailable.
     $clientHeaders = [];
@@ -106,25 +129,31 @@ if (function_exists('getallheaders')) {
 }
 
 foreach ($clientHeaders as $name => $value) {
-    $lower = strtolower($name);
-    if (in_array($lower, HOP_BY_HOP, true)) {
+    $safeName = sanitizeHeaderPart($name);
+    $safeValue = sanitizeHeaderPart($value);
+    $lower = strtolower($safeName);
+    if ($safeName === '' || in_array($lower, HOP_BY_HOP, true)) {
         continue;
     }
     if (in_array($lower, ['host', 'content-length', 'accept-encoding', 'expect'], true)) {
         continue;
     }
-    $forwardHeaders[] = "$name: $value";
+    $forwardHeaders[] = "$safeName: $safeValue";
 }
 
-$forwardedFor = $_SERVER['HTTP_X_FORWARDED_FOR'] ?? '';
+$forwardedFor = sanitizeHeaderPart($_SERVER['HTTP_X_FORWARDED_FOR'] ?? '');
+$remoteAddr = sanitizeHeaderPart($_SERVER['REMOTE_ADDR'] ?? '');
 if ($forwardedFor !== '') {
-    $forwardHeaders[] = 'X-Forwarded-For: ' . $forwardedFor . ', ' . ($_SERVER['REMOTE_ADDR'] ?? '');
-} elseif (isset($_SERVER['REMOTE_ADDR'])) {
-    $forwardHeaders[] = 'X-Forwarded-For: ' . $_SERVER['REMOTE_ADDR'];
+    $forwardHeaders[] = 'X-Forwarded-For: ' . ($remoteAddr !== '' ? "$forwardedFor, $remoteAddr" : $forwardedFor);
+} elseif ($remoteAddr !== '') {
+    $forwardHeaders[] = 'X-Forwarded-For: ' . $remoteAddr;
 }
 
 if (isset($_SERVER['HTTP_X_REAL_IP'])) {
-    $forwardHeaders[] = 'X-Real-IP: ' . $_SERVER['HTTP_X_REAL_IP'];
+    $realIp = sanitizeHeaderPart($_SERVER['HTTP_X_REAL_IP']);
+    if ($realIp !== '') {
+        $forwardHeaders[] = 'X-Real-IP: ' . $realIp;
+    }
 }
 
 $proto = 'http';
@@ -140,8 +169,9 @@ if (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off
 } elseif (!empty($_SERVER['REQUEST_SCHEME']) && strtolower((string) $_SERVER['REQUEST_SCHEME']) === 'https') {
     $proto = 'https';
 }
+$incomingHost = sanitizeHeaderPart($_SERVER['HTTP_HOST'] ?? '');
 $forwardHeaders[] = 'X-Forwarded-Proto: ' . $proto;
-$forwardHeaders[] = 'X-Forwarded-Host: ' . ($_SERVER['HTTP_HOST'] ?? '');
+$forwardHeaders[] = 'X-Forwarded-Host: ' . $incomingHost;
 
 curl_setopt($ch, CURLOPT_HTTPHEADER, $forwardHeaders);
 
@@ -179,32 +209,46 @@ http_response_code($statusCode);
 
 /* ---------------------------------------------------------- emit headers */
 
-$incomingHost = $_SERVER['HTTP_HOST'] ?? '';
-
 foreach ($responseHeaders as $headerLine) {
     $colon = strpos($headerLine, ':');
     if ($colon === false) {
         continue;
     }
 
-    $name = substr($headerLine, 0, $colon);
-    $value = ltrim(substr($headerLine, $colon + 1));
+    $name = sanitizeHeaderPart(substr($headerLine, 0, $colon));
+    $value = sanitizeHeaderPart(ltrim(substr($headerLine, $colon + 1)));
     $lower = strtolower($name);
 
-    if (in_array($lower, HOP_BY_HOP, true) || in_array($lower, ['content-length', 'content-encoding'], true)) {
+    if ($name === '' || in_array($lower, HOP_BY_HOP, true) || in_array($lower, ['content-length', 'content-encoding'], true)) {
         continue;
     }
 
     // Rewrite backend Location headers so the client stays on the shared-hosting
     // domain instead of being redirected to the real panel URL.
     if ($lower === 'location') {
-        $value = rewriteLocation($value, $base, $proto, $incomingHost, $scriptDir);
+        $value = sanitizeHeaderPart(rewriteLocation($value, $base, $proto, $incomingHost, $scriptDir));
     }
 
     header("$name: $value", false);
 }
 
-echo $responseBody;
+if ($method !== 'HEAD') {
+    echo $responseBody;
+}
+
+function normalizeHostPort($parsed)
+{
+    $host = strtolower((string) ($parsed['host'] ?? ''));
+    if ($host === '') {
+        return '';
+    }
+    $scheme = strtolower((string) ($parsed['scheme'] ?? ''));
+    $port = isset($parsed['port']) ? (int) $parsed['port'] : 0;
+    if (($scheme === 'https' && $port === 443) || ($scheme === 'http' && $port === 80)) {
+        $port = 0;
+    }
+    return $port > 0 ? ($host . ':' . $port) : $host;
+}
 
 /**
  * Rewrite a backend Location so its scheme/host match the proxy's public URL,
@@ -220,9 +264,17 @@ function rewriteLocation($location, $panelBase, $incomingProto, $incomingHost, $
 
     $prefix = ($scriptDir !== '' && $scriptDir !== '/') ? $scriptDir : '';
 
+    // Leave protocol-relative URLs (//other-host/...) and non-HTTP schemes untouched.
+    if (strpos($location, '//') === 0) {
+        return $location;
+    }
+
     // Already relative — ensure subdirectory prefix is maintained.
     if (!preg_match('/^https?:\/\//i', $location)) {
-        if ($prefix !== '' && strpos($location, $prefix) !== 0) {
+        if (preg_match('/^[a-z][a-z0-9+.-]*:/i', $location)) {
+            return $location;
+        }
+        if ($prefix !== '' && !hasPathPrefix($location, $prefix)) {
             return $prefix . '/' . ltrim($location, '/');
         }
         return $location;
@@ -238,16 +290,16 @@ function rewriteLocation($location, $panelBase, $incomingProto, $incomingHost, $
         return $location;
     }
 
-    $backendHost = ($panelParsed['host'] ?? '') . (isset($panelParsed['port']) ? ':' . $panelParsed['port'] : '');
-    $locationHost = ($parsed['host'] ?? '') . (isset($parsed['port']) ? ':' . $parsed['port'] : '');
+    $backendHost = normalizeHostPort($panelParsed);
+    $locationHost = normalizeHostPort($parsed);
 
     // Only rewrite when the redirect points at the configured panel host.
-    if (strcasecmp($locationHost, $backendHost) !== 0) {
+    if ($backendHost === '' || $locationHost !== $backendHost) {
         return $location;
     }
 
     $path = $parsed['path'] ?? '/';
-    if ($prefix !== '' && strpos($path, $prefix) !== 0) {
+    if ($prefix !== '' && !hasPathPrefix($path, $prefix)) {
         $path = $prefix . '/' . ltrim($path, '/');
     }
     $query = isset($parsed['query']) ? '?' . $parsed['query'] : '';

@@ -125,6 +125,14 @@ test("i18n.js — all 4 dictionaries have 100% key parity and fmtRelative promot
     assert.equal(fmtDaysUnit(5, "ru"), "дней");
     assert.equal(fmtHoursUnit(2, "ru"), "часа");
     assert.equal(fmtDevicesUnit(1, "en"), "device");
+
+    // Every Persian string containing `٪` must BiDi-isolate the percent token (`\u2066…٪\u2069`)
+    // so RTL engines never flip `۸۰٪` to `٪۸۰`.
+    for (const [key, val] of Object.entries(I18N.fa)) {
+        if (typeof val === "string" && val.includes("٪")) {
+            assert.match(val, /\u2066[۰-۹0-9]+٪\u2069/, `I18N.fa.${key} must BiDi-isolate Persian percent sign: ${JSON.stringify(val)}`);
+        }
+    }
 });
 
 test("configs.js — normSearch & countryOf support Mathematical Unicode, flags, ISO codes, and Persian", () => {
@@ -1118,6 +1126,11 @@ test("static audit — i18n keys, HTML privacy/a11y invariants, CSS modal scroll
         assert.ok(tag, `Missing #${id} in src/index.html`);
         assert.doesNotMatch(tag, /\bdir="auto"/, `#${id} must not put dir="auto" directly on block element (breaks RTL alignment)`);
     }
+
+    // 2.5 Web Push reliability checks in src/push.js
+    const pushSrc = readFileSync(resolve(ROOT, "src/push.js"), "utf8");
+    assert.match(pushSrc, /await\s+prefsQueue[\s\S]{0,160}postPush\("test"/, "sendTestAlert must wait for prefsQueue before firing test push");
+    assert.match(pushSrc, /res\.data\.lang[\s\S]{0,160}syncLang\(/, "hydrateExisting must auto-sync push language drift");
 
     // 3. hosting/index.php hardening checks (+ php -l when PHP CLI is available)
     const phpSrc = readFileSync(resolve(ROOT, "hosting/index.php"), "utf8");

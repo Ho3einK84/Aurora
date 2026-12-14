@@ -913,7 +913,15 @@ function renderCard() {
         prog.style.width = `${usedPct}%`;
         prog.parentElement?.setAttribute("aria-valuenow", String(usedPct));
         prog.className = `usage-fill${usedPct >= 90 ? " tone-err" : usedPct >= 75 ? " tone-warn" : ""}`;
-        $("#usage-caption").textContent = `${fmtBytesStr(CTX.usedTraffic, lang)} / ${fmtBytesStr(CTX.dataLimit, lang)}`;
+        const totalF = fmtBytes(CTX.dataLimit, lang);
+        const capUsed = fmtBytes(CTX.usedTraffic, lang);
+        $("#usage-caption").textContent = capUsed.unit === totalF.unit
+            ? (lang === "fa"
+                ? `${locNum(capUsed.value, lang)} از ${locNum(totalF.value, lang)} ${totalF.unit}`
+                : `${locNum(capUsed.value, lang)} / ${locNum(totalF.value, lang)} ${totalF.unit}`)
+            : (lang === "fa"
+                ? `${fmtBytesStr(CTX.usedTraffic, lang)} از ${fmtBytesStr(CTX.dataLimit, lang)}`
+                : `${fmtBytesStr(CTX.usedTraffic, lang)} / ${fmtBytesStr(CTX.dataLimit, lang)}`);
         $("#usage-pct").textContent = locPct(usedPct, lang);
     }
 
@@ -942,7 +950,8 @@ function renderNextPlan() {
     }
     let label = parts.join(" · ");
     if (CTX.nextPlans.length > 1) {
-        label += ` (+${locNum(CTX.nextPlans.length - 1, lang)})`;
+        const extra = `+${locNum(CTX.nextPlans.length - 1, lang)}`;
+        label += lang === "fa" ? ` (\u2066${extra}\u2069)` : ` (${extra})`;
     }
     $("#next-plan-label").textContent = label || "1";
     setHidden(row, false);

@@ -572,6 +572,11 @@ export function mountPush({ ctx, state, t, lang, onCloseMenus }) {
             confirmedAlerts = { ...alerts };
             if (res.data.subscribed) {
                 subscribed = true;
+                const serverLang = String(res.data.lang || "").trim().toLowerCase();
+                const activeLang = lang();
+                if (activeLang && serverLang !== activeLang) {
+                    syncLang(activeLang);
+                }
             } else {
                 // Server pruned or revoked this subscription — clean up stale local registration
                 // ONLY if this registration is dedicated to this subscription's scope (not shared root "/").
@@ -744,6 +749,9 @@ export function mountPush({ ctx, state, t, lang, onCloseMenus }) {
         if (modal.open) renderModal();
 
         try {
+            // Ensure any in-flight language or toggle sync lands on the server before sending the test push.
+            await prefsQueue;
+            if (!subscribed || !currentSub) return;
             const res = await postPush("test", { endpoint: currentSub.endpoint });
             if (res.status === 403) {
                 handleServerDisabled(true);
@@ -778,6 +786,7 @@ export function mountPush({ ctx, state, t, lang, onCloseMenus }) {
     async function disableAlerts() {
         if (busyAction || !currentSub) return;
         busyAction = "disable";
+        prefsSeq++;
         if (modal.open) renderModal();
 
         try {

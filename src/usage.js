@@ -706,26 +706,30 @@ export function mountUsage(deps) {
         }
         const pct = ctx.usedTraffic / limit;
         const st = getState();
-        let cls = "", key = "";
+        let cls = "", key = "", icon = "ph-info";
         if (pct >= 1.0 || ctx.usedTraffic >= limit || st === "limited") {
-            cls = "bg-error/15 text-error";
+            cls = "border-error/25 bg-error/10 text-error";
             key = "usage_alert_100";
+            icon = "ph-warning";
         } else if (pct >= 0.9) {
-            cls = "bg-error/15 text-error";
+            cls = "border-error/25 bg-error/10 text-error";
             key = "usage_alert_90";
+            icon = "ph-warning-circle";
         } else if (pct >= 0.8) {
-            cls = "bg-warning/15 text-warning";
+            cls = "border-warning/25 bg-warning/10 text-warning";
             key = "usage_alert_80";
+            icon = "ph-gauge";
         } else if (pct >= 0.5) {
-            cls = "bg-info/15 text-info";
+            cls = "border-info/25 bg-info/10 text-info";
             key = "usage_alert_50";
+            icon = "ph-info";
         }
         if (!key) {
             setHidden(el, true);
             return;
         }
-        el.className = `rounded-xl px-3 py-2 text-[12px] font-semibold ${cls}`;
-        el.textContent = t(key);
+        el.className = `flex items-center gap-2 rounded-xl border px-3 py-2 text-[12px] font-semibold ${cls}`;
+        el.innerHTML = `<i class="ph ${icon} shrink-0 text-base"></i><span class="min-w-0 leading-snug">${escapeHtml(t(key))}</span>`;
         setHidden(el, false);
     }
 

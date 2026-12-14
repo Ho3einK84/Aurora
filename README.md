@@ -13,7 +13,7 @@ Glassmorphism · usage dashboard · EN/FA RTL · white-label · Tailwind v4 + Da
 | ![Aurora Dark subscription page](assets/screenshots/preview-v4.3.0.png) | ![Aurora Light subscription page](assets/screenshots/preview-light-v4.3.0.png) |
 | ![Aurora Dark Smart Alerts modal](assets/screenshots/preview-alerts-v4.3.0.png) | ![Aurora Light Smart Alerts modal](assets/screenshots/preview-alerts-light-v4.3.0.png) |
 
-*Aurora v4.4.0 (`auroradark` & `auroralight`) — true frosted glass surfaces, Apps 2.0 one-click direct binary downloads with architecture detection & versions modal, opt-in Web Push alerts with per-event controls, dual usage/time rings, exact Rebecca rolling quota-reset countdown, responsive SVG bar chart with rolling 24H view and smart service forecast, native mobile bottom sheets, and razor-sharp LTR/RTL typography.*
+*Aurora v4.4.1 (`auroradark` & `auroralight`) — true frosted glass surfaces, Apps 2.0 one-click direct binary downloads with architecture detection & versions modal, opt-in Web Push alerts with per-event controls and automatic language sync, dual usage/time rings, exact Rebecca rolling quota-reset countdown, responsive SVG bar chart with rolling 24H view and smart service forecast, native mobile bottom sheets, and razor-sharp LTR/RTL BiDi typography.*
 
 ---
 

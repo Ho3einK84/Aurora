@@ -7,7 +7,7 @@
 import { escapeHtml, escapeAttr } from "./format.js";
 import { locNum, fmtDevicesUnit } from "./i18n.js";
 import { storeGet, storeSet } from "./store.js";
-import { $, $$, setHidden, openDialog, closeDialog, copyText, toast } from "./ui.js";
+import { $, $$, setHidden, isDialogOpen, openDialog, closeDialog, copyText, toast } from "./ui.js";
 
 const PROMPT_DISMISS_KEY = "aurora_alerts_prompt_dismissed";
 
@@ -586,7 +586,7 @@ export function mountPush({ ctx, state, t, lang, onCloseMenus }) {
                 currentSub = null;
             }
             syncHeaderAndPrompt();
-            if (modal.open) renderModal();
+            if (isDialogOpen(modal)) renderModal();
         } catch (_) {
             // Non-blocking background sync — never disturb page boot.
         }
@@ -605,7 +605,7 @@ export function mountPush({ ctx, state, t, lang, onCloseMenus }) {
             promptCta.disabled = true;
             promptCta.innerHTML = `<span class="alerts-spinner"></span><span>${escapeHtml(t("alerts_enabling"))}</span>`;
         }
-        if (modal.open) renderModal();
+        if (isDialogOpen(modal)) renderModal();
 
         try {
             let perm = Notification.permission;
@@ -614,7 +614,7 @@ export function mountPush({ ctx, state, t, lang, onCloseMenus }) {
             }
             if (perm !== "granted") {
                 syncHeaderAndPrompt();
-                if (modal.open) renderModal();
+                if (isDialogOpen(modal)) renderModal();
                 else if (fromPrompt && perm === "denied") openModal();
                 toast(t("alerts_err_denied"), "warn");
                 return;
@@ -677,7 +677,7 @@ export function mountPush({ ctx, state, t, lang, onCloseMenus }) {
                 promptCta.innerHTML = `<i class="ph ph-bell text-sm"></i><span data-i18n="alerts_prompt_cta">${escapeHtml(t("alerts_prompt_cta"))}</span>`;
             }
             syncHeaderAndPrompt();
-            if (modal.open) renderModal();
+            if (isDialogOpen(modal)) renderModal();
         }
     }
 
@@ -685,7 +685,7 @@ export function mountPush({ ctx, state, t, lang, onCloseMenus }) {
         const seq = ++prefsSeq;
         const targetAlerts = normalizeAlerts(nextAlerts, alerts);
         alerts = targetAlerts;
-        if (modal.open) syncToggleRowsInPlace();
+        if (isDialogOpen(modal)) syncToggleRowsInPlace();
 
         prefsQueue = prefsQueue.then(async () => {
             if (!subscribed || !currentSub || busyAction === "disable") return;
@@ -708,14 +708,14 @@ export function mountPush({ ctx, state, t, lang, onCloseMenus }) {
                     await safeLocalUnsubscribe(currentSub);
                     currentSub = null;
                     syncHeaderAndPrompt();
-                    if (modal.open) renderModal();
+                    if (isDialogOpen(modal)) renderModal();
                     toast(t("alerts_err_expired_sub"), "warn");
                     return;
                 }
                 if (res.status === 429) {
                     if (seq === prefsSeq) {
                         alerts = { ...confirmedAlerts };
-                        if (modal.open) syncToggleRowsInPlace();
+                        if (isDialogOpen(modal)) syncToggleRowsInPlace();
                     }
                     toast(t("alerts_err_rate_limit"), "warn");
                     return;
@@ -723,7 +723,7 @@ export function mountPush({ ctx, state, t, lang, onCloseMenus }) {
                 if (!res.ok || !res.data) {
                     if (seq === prefsSeq) {
                         alerts = { ...confirmedAlerts };
-                        if (modal.open) syncToggleRowsInPlace();
+                        if (isDialogOpen(modal)) syncToggleRowsInPlace();
                     }
                     toast(t("alerts_err_generic"), "error");
                     return;
@@ -732,13 +732,13 @@ export function mountPush({ ctx, state, t, lang, onCloseMenus }) {
                 confirmedAlerts = normalizeAlerts(res.data.alerts, targetAlerts);
                 if (seq === prefsSeq) {
                     alerts = { ...confirmedAlerts };
-                    if (modal.open) syncToggleRowsInPlace();
+                    if (isDialogOpen(modal)) syncToggleRowsInPlace();
                 }
             } catch (_) {
                 if (!subscribed || !currentSub || busyAction === "disable" || currentSub.endpoint !== ep) return;
                 if (seq === prefsSeq) {
                     alerts = { ...confirmedAlerts };
-                    if (modal.open) syncToggleRowsInPlace();
+                    if (isDialogOpen(modal)) syncToggleRowsInPlace();
                 }
                 toast(t("alerts_err_generic"), "error");
             }
@@ -748,7 +748,7 @@ export function mountPush({ ctx, state, t, lang, onCloseMenus }) {
     async function sendTestAlert() {
         if (busyAction || !subscribed || !currentSub) return;
         busyAction = "test";
-        if (modal.open) renderModal();
+        if (isDialogOpen(modal)) renderModal();
 
         try {
             // Ensure any in-flight language or toggle sync lands on the server before sending the test push.
@@ -781,7 +781,7 @@ export function mountPush({ ctx, state, t, lang, onCloseMenus }) {
         } finally {
             busyAction = "";
             syncHeaderAndPrompt();
-            if (modal.open) renderModal();
+            if (isDialogOpen(modal)) renderModal();
         }
     }
 
@@ -789,7 +789,7 @@ export function mountPush({ ctx, state, t, lang, onCloseMenus }) {
         if (busyAction || !currentSub) return;
         busyAction = "disable";
         prefsSeq++;
-        if (modal.open) renderModal();
+        if (isDialogOpen(modal)) renderModal();
 
         try {
             const endpoint = currentSub.endpoint;
@@ -817,7 +817,7 @@ export function mountPush({ ctx, state, t, lang, onCloseMenus }) {
         } finally {
             busyAction = "";
             syncHeaderAndPrompt();
-            if (modal.open) renderModal();
+            if (isDialogOpen(modal)) renderModal();
         }
     }
 
@@ -876,7 +876,7 @@ export function mountPush({ ctx, state, t, lang, onCloseMenus }) {
     return {
         rerender() {
             syncHeaderAndPrompt();
-            if (modal.open) renderModal();
+            if (isDialogOpen(modal)) renderModal();
         },
         syncLang,
         isSubscribed: () => subscribed,

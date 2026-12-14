@@ -8,7 +8,7 @@ import {
     downloadTextFile, safeFileName, parseConfigMeta,
 } from "./format.js";
 import { locNum, locCountry } from "./i18n.js";
-import { $, $$, setHidden, openDialog, closeDialog, copyText, toast, flashCopied, flashCopyIcon, scrollTabIntoView } from "./ui.js";
+import { $, $$, setHidden, isDialogOpen, openDialog, closeDialog, copyText, toast, flashCopied, flashCopyIcon, scrollTabIntoView } from "./ui.js";
 import { storeGet, storeSet } from "./store.js";
 
 // pongo2 (the panel's template engine) autoescapes {{ link }} even though
@@ -574,7 +574,9 @@ export function mountConfigs(deps) {
         }
         const visible = filtered();
         $("#configs-count").textContent = isFiltered
-            ? `${locNum(visible.length, lang())} / ${locNum(rows.length, lang())}`
+            ? (lang() === "fa"
+                ? `${locNum(visible.length, lang())} از ${locNum(rows.length, lang())}`
+                : `${locNum(visible.length, lang())} / ${locNum(rows.length, lang())}`)
             : locNum(rows.length, lang());
         if (!visible.length) {
             listEl.innerHTML = emptyState("no_match", "", true);
@@ -797,7 +799,7 @@ export function mountConfigs(deps) {
         renderFilters();
         renderList();
         updateSelectionBar();
-        if (cfgModal && cfgModal.open && activeModalRow) {
+        if (isDialogOpen(cfgModal) && activeModalRow) {
             renderCfgModalBody(activeModalRow);
         }
     }
@@ -805,5 +807,8 @@ export function mountConfigs(deps) {
     renderFilters();
     renderList();
     updateSelectionBar();
-    return { rerender };
+    return {
+        rerender,
+        close() { closeDialog(cfgModal, { immediate: true }); },
+    };
 }

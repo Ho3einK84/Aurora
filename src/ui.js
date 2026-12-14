@@ -66,12 +66,31 @@ function wireDialogExitFallback(modal) {
     }
 }
 
+export function isDialogOpen(modal) {
+    return Boolean(modal && modal.open && !modal.hasAttribute("data-closing"));
+}
+
+function closeImmediately(modal) {
+    modal.setAttribute("data-no-anim", "");
+    modal.removeAttribute("data-closing");
+    void modal.offsetWidth;
+    if (modal.open) modal.close();
+    requestAnimationFrame(() => {
+        if (!modal.open) modal.removeAttribute("data-no-anim");
+    });
+}
+
 export function openDialog(modal) {
     if (!modal) return;
     wireDialogExitFallback(modal);
     modal.removeAttribute("data-closing");
+    modal.removeAttribute("data-no-anim");
     if (!modal.open) {
         modal.showModal();
+    }
+    const toastEl = $("#toast");
+    if (toastEl && !toastEl.hidden && toastEl.parentElement !== modal) {
+        modal.appendChild(toastEl);
     }
     const box = modal.querySelector(".modal-box");
     if (box) box.scrollTop = 0;
@@ -88,9 +107,17 @@ function rescueToastFrom(modal) {
 export async function closeDialog(modal, { immediate = false } = {}) {
     if (!modal || !modal.open) return;
     rescueToastFrom(modal);
-    if (immediate || reduceMotion || supportsTopLayerExit()) {
+    if (immediate) {
+        closeImmediately(modal);
+        return;
+    }
+    if (supportsTopLayerExit()) {
         modal.removeAttribute("data-closing");
         modal.close();
+        return;
+    }
+    if (reduceMotion) {
+        closeImmediately(modal);
         return;
     }
     if (modal.hasAttribute("data-closing")) return;
@@ -105,8 +132,7 @@ export async function closeDialog(modal, { immediate = false } = {}) {
         ]);
     }
     if (!modal.hasAttribute("data-closing")) return;
-    modal.removeAttribute("data-closing");
-    if (modal.open) modal.close();
+    closeImmediately(modal);
 }
 
 /* -------- clipboard -------- */

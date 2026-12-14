@@ -429,11 +429,21 @@ let processedHtml = html
     .replace(/(id="splash-brand"[^>]*>)[^<]+(<\/p>)/, (_, a, b) => `${a}${bn}${b}`)
     .replace(/(id="brand-name"[^>]*>)[^<]+(<\/p>)/, (_, a, b) => `${a}${bn}${b}`);
 
+const THEME_HEXES = {
+    auroradark: "#080f1b",
+    amoleddark: "#000000",
+    auroralight: "#eef3f8",
+    rebecca: "#101010",
+};
 if (brand.defaultTheme) {
     const th = escBrand(brand.defaultTheme);
+    const hex = THEME_HEXES[brand.defaultTheme];
     processedHtml = processedHtml
         .replace(/(<meta\s+name="aurora-default-theme"\s+content=")[^"]*(")/, (_, a, b) => `${a}${th}${b}`)
         .replace(/(<html\b[^>]*\s+data-theme=")[^"]*(")/, (_, a, b) => `${a}${th}${b}`);
+    if (hex) {
+        processedHtml = processedHtml.replace(/(<meta\s+name="theme-color"\s+content=")[^"]*(")/, (_, a, b) => `${a}${hex}${b}`);
+    }
 }
 if (brand.defaultLang) {
     const lg = escBrand(brand.defaultLang);

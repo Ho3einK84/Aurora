@@ -1159,12 +1159,18 @@ test("static audit — i18n keys, HTML privacy/a11y invariants, CSS modal scroll
     assert.doesNotMatch(distHtml, /--page-scroll-lock\s*:/, "rootscrolllock/rootscrollgutter must stay disabled to prevent desktop modal horizontal shake");
     // 2. <dialog class="modal"> stays `overflow:clip` (not a scroll container → zero mobile showModal focus-scroll shake)
     //    while backdrop traps background scroll chaining (`overflow:hidden` + `overscroll-behavior:contain`).
-    assert.match(distHtml, /dialog\.modal\{[^}]*overflow:clip/, "dialog.modal must use overflow:clip to prevent mobile bottom-sheet focus-scroll shake");
-    assert.match(distHtml, /dialog\.modal\{[^}]*transition-behavior:allow-discrete/, "dialog.modal must keep transition-behavior:allow-discrete");
-    assert.doesNotMatch(distHtml, /dialog\.modal\{[^}]*transition-behavior:allow-discrete[^}]*\btransition:/, "transition shorthand must never follow transition-behavior:allow-discrete (resets it to normal)");
+    const baseDialogRule = (distHtml.match(/dialog\.modal\{[^}]*overflow:clip[^}]*\}/) || [""])[0];
+    assert.ok(baseDialogRule, "dialog.modal must use overflow:clip to prevent mobile bottom-sheet focus-scroll shake");
+    assert.doesNotMatch(baseDialogRule, /transition-property:[^;}]*\bdisplay\b|transition-behavior\s*:\s*allow-discrete/, "Base dialog.modal must not transition display unconditionally (prevents Safari 18 post-close ghost overlay)");
+    assert.match(distHtml, /@supports\s*\(overlay:\s*auto\)\{dialog\.modal\{[^}]*transition-behavior:allow-discrete/, "Discrete top-layer exit must be gated on @supports (overlay: auto)");
+    assert.doesNotMatch(distHtml, /@supports\s*\(overlay:\s*auto\)\{dialog\.modal\{[^}]*transition-behavior:allow-discrete[^}]*\btransition:/, "transition shorthand must never follow transition-behavior:allow-discrete (resets it to normal)");
+    assert.match(distHtml, /dialog\.modal\[data-no-anim\][^{]*\{[^}]*transition:none!important/, "Immediate modal close must suppress exit transition via [data-no-anim]");
     assert.match(distHtml, /dialog\.modal>\.modal-box\{[^}]*(?:transition:translate\b|transition-delay:0s)/, "dialog.modal>.modal-box must reset DaisyUI's 50ms opacity transition-delay");
     assert.match(distHtml, /dialog\.modal>\.modal-backdrop\{[^}]*(?:overflow:hidden[^}]*overscroll-behavior:contain|overscroll-behavior:contain[^}]*overflow:hidden)/, "Modal backdrop must contain scroll chaining");
     assert.doesNotMatch(distHtml, /@media\s*\(max-width:\s*639px\)/, "Mobile modal media query must match Tailwind sm (40rem) with no fractional-px gap");
+    // 2.2 Usage chart aria-label must use proper hour/day unit helpers (never "24 24H" or "1 days")
+    const usageSrc = readFileSync(resolve(ROOT, "src/usage.js"), "utf8");
+    assert.doesNotMatch(usageSrc, /t\(isHourly\s*\?\s*["']usage_range_24h["']/, "Usage chart aria-label must use fmtHoursUnit/fmtDaysUnit instead of usage_range_24h");
     // 3. Mobile bottom sheets must NOT cap width with unprefixed max-w-sm / max-w-md (must be sm:max-w-*)
     const modalBoxTags = srcHtml.match(/<div\b[^>]*class="[^"]*\bmodal-box\b[^"]*"[^>]*>/g) || [];
     assert.equal(modalBoxTags.length, 5, "Expected 5 modal-box containers");

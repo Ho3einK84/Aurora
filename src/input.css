@@ -660,13 +660,21 @@ html[dir="rtl"] .gradient-text {
     background-color: rgba(0, 0, 0, 0.46);
     -webkit-backdrop-filter: blur(10px) saturate(130%);
     backdrop-filter: blur(10px) saturate(130%);
-    transition-property: opacity, overlay, display;
+    transition-property: opacity;
     transition-duration: 0.18s;
     transition-timing-function: ease-in;
-    /* Keep as separate longhands (no transition-delay here) so LightningCSS
-       does not fold them into a `transition:` shorthand after `transition-behavior`
-       and accidentally reset `allow-discrete` back to `normal`. */
-    transition-behavior: allow-discrete;
+  }
+  @supports (overlay: auto) {
+    dialog.modal {
+      /* Gate discrete top-layer exit strictly on `overlay: auto` support so
+         Safari 18 (which supports discrete `display` but not `overlay`) does
+         not run a second 180ms `display: grid -> none` ghost transition after
+         the JS `data-closing` exit fallback already finished. Keep separate
+         longhands so LightningCSS never folds a `transition:` shorthand after
+         `transition-behavior: allow-discrete`. */
+      transition-property: opacity, overlay, display;
+      transition-behavior: allow-discrete;
+    }
   }
   [data-theme="auroralight"] dialog.modal {
     background-color: rgba(15, 23, 42, 0.34);
@@ -691,6 +699,10 @@ html[dir="rtl"] .gradient-text {
     pointer-events: none;
     transition-duration: 0.18s;
     transition-timing-function: ease-in;
+  }
+  dialog.modal[data-no-anim],
+  dialog.modal[data-no-anim] > .modal-box {
+    transition: none !important;
   }
   dialog::backdrop {
     overflow: hidden;

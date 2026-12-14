@@ -486,8 +486,9 @@ export function mountUsage(deps) {
             `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" focusable="false" class="usage-svg">${guides}${bars}${labels}</svg>`;
 
         const total = fmtBytes(rows.reduce((s, r) => s + usageValOf(r), 0), lang());
+        const spanUnit = isHourly ? fmtHoursUnit(rows.length, lang()) : fmtDaysUnit(rows.length, lang());
         chart.setAttribute("aria-label",
-            `${t("usage_history")} — ${locNum(rows.length, lang())} ${t(isHourly ? "usage_range_24h" : "days")}, ${t("total")} ${locNum(total.value, lang())} ${total.unit}`);
+            `${t("usage_history")} — ${locNum(rows.length, lang())} ${spanUnit}, ${t("total")} ${locNum(total.value, lang())} ${total.unit}`);
 
         period.textContent = (firstLbl && lastLbl) ? `${firstLbl} – ${lastLbl}` : "";
 

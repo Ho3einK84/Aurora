@@ -11,7 +11,7 @@ import { num, hasValue, clamp, fmtBytes, fmtBytesStr, escapeHtml, escapeAttr, b6
 import { parsePanelDate, computeNextReset } from "./lifecycle.js";
 import { storeGet, storeSet } from "./store.js";
 import {
-    $, $$, setHidden, openDialog, closeDialog, copyText, toast, flashCopied, flashCopyIcon,
+    $, $$, setHidden, isDialogOpen, openDialog, closeDialog, copyText, toast, flashCopied, flashCopyIcon,
     animateCount, isAnimatingCount, revealAll, hideSplash, showErrorBanner,
 } from "./ui.js";
 import { parseLinks, mountConfigs } from "./configs.js";
@@ -406,6 +406,7 @@ function renderLangMenu() {
 function openLangMenu() {
     if (!$("#theme-list").hidden) closeThemeMenu();
     closeSubFormatMenu(true);
+    if (configsView) configsView.close();
     if (pushView) pushView.close();
     if (appsView) appsView.close();
     setHidden($("#lang-list"), false);
@@ -486,6 +487,7 @@ function renderThemeMenu() {
 function openThemeMenu() {
     if (!$("#lang-list").hidden) closeLangMenu();
     closeSubFormatMenu(true);
+    if (configsView) configsView.close();
     if (pushView) pushView.close();
     if (appsView) appsView.close();
     setHidden($("#theme-list"), false);
@@ -1065,10 +1067,10 @@ async function openQr(title, text) {
     openDialog(modal);
     try {
         const qrSvg = await loadQrSvg();
-        if (!modal.open || qrCurrentText !== text) return; // closed or superseded before resolution
+        if (!isDialogOpen(modal) || qrCurrentText !== text) return; // closed or superseded before resolution
         box.innerHTML = qrSvg(text, { margin: 0, errorText: t("qr_too_long") });
     } catch (_) {
-        if (modal.open && qrCurrentText === text) {
+        if (isDialogOpen(modal) && qrCurrentText === text) {
             box.innerHTML = `<span class="text-xs text-error">${escapeHtml(t("qr_error"))}</span>`;
         }
     }
@@ -1134,9 +1136,9 @@ function wireThemeWatcher() {
             if (THEMES.some((th) => th.id === qTheme)) return;
             if (storeGet("aurora_theme")) return;
             const brand = window.AURORA_BRAND || {};
+            if (THEMES.some((th) => th.id === (brand.defaultTheme || brand.theme))) return;
             const metaTheme = (document.querySelector('meta[name="aurora-default-theme"]') || {}).content || "";
-            const def = brand.defaultTheme || brand.theme || metaTheme;
-            if (def === "amoleddark" || def === "rebecca") return;
+            if (metaTheme === "amoleddark" || metaTheme === "rebecca") return;
             setTheme(e.matches ? "auroralight" : "auroradark", false);
             renderAllDynamic();
         });
@@ -1260,6 +1262,7 @@ function wireSubFormatMenu() {
     btn.addEventListener("click", () => {
         closeLangMenu();
         closeThemeMenu();
+        if (configsView) configsView.close();
         if (pushView) pushView.close();
         if (appsView) appsView.close();
         renderSubFormatMenu();
@@ -1284,6 +1287,10 @@ function applyUserInfo(u) {
     if (u.data_limit_reset_strategy) {
         CTX.resetStrategy = String(u.data_limit_reset_strategy).trim().toLowerCase();
     }
+    if (u.status) {
+        CTX.status = String(u.status).trim().toLowerCase();
+        CTX.statusClass = String(u.status_class || u.status).trim().toLowerCase();
+    }
     if (u.expire !== undefined) {
         const nextExpire = parseExpireSec(u.expire);
         CTX.expireRaw = nextExpire > 0 ? String(nextExpire) : "";
@@ -1291,13 +1298,9 @@ function applyUserInfo(u) {
         if (nextExpire > 0) {
             const remSec = Math.max(0, nextExpire - Date.now() / 1000);
             CTX.remainingDays = remSec > 0 ? Math.max(1, Math.round(remSec / 86400)) : 0;
-        } else if (u.status !== "on_hold" && CTX.status !== "on_hold") {
+        } else if (CTX.status !== "on_hold") {
             CTX.remainingDays = 0;
         }
-    }
-    if (u.status) {
-        CTX.status = String(u.status).trim().toLowerCase();
-        CTX.statusClass = String(u.status_class || u.status).trim().toLowerCase();
     }
     if (u.online_count != null) CTX.onlineCount = num(u.online_count);
     if (u.online_at != null) CTX.onlineAt = String(u.online_at).trim();
@@ -1342,7 +1345,7 @@ function fetchSubInfo(force = false) {
                 lastInfoData = data;
                 lastInfoOk = true;
                 if (data && data.user) applyUserInfo(data.user);
-                if ($("#fmt-modal")?.open) renderSubFormatMenu();
+                if (isDialogOpen($("#fmt-modal"))) renderSubFormatMenu();
                 if (vpnView && typeof vpnView.applyData === "function") vpnView.applyData(data);
                 if (appsView && typeof appsView.setProtocols === "function") {
                     appsView.setProtocols(collectVpnProtocols(CTX, data));
@@ -1496,6 +1499,7 @@ async function init() {
                     closeLangMenu();
                     closeThemeMenu();
                     closeSubFormatMenu(true);
+                    if (configsView) configsView.close();
                     if (appsView) appsView.close();
                 },
             });
@@ -1640,6 +1644,7 @@ async function init() {
                         closeLangMenu();
                         closeThemeMenu();
                         closeSubFormatMenu(true);
+                        if (configsView) configsView.close();
                         if (pushView) pushView.close();
                     },
                 });

@@ -322,12 +322,11 @@ export function mountPush({ ctx, state, t, lang, onCloseMenus }) {
             );
         }).join("");
 
-        const allOffNote = allOff
-            ? `<p class="flex items-start gap-1.5 px-0.5 text-[11px] text-warning">` +
-                  `<i class="ph ph-info mt-0.5 shrink-0 text-sm"></i>` +
-                  `<span>${escapeHtml(t("alerts_all_off_hint"))}</span>` +
-              `</p>`
-            : "";
+        const allOffNote =
+            `<p data-alerts-all-off${allOff ? "" : " hidden"} class="flex items-start gap-1.5 px-0.5 text-[11px] text-warning">` +
+                `<i class="ph ph-info mt-0.5 shrink-0 text-sm"></i>` +
+                `<span>${escapeHtml(t("alerts_all_off_hint"))}</span>` +
+            `</p>`;
 
         return (
             `<div class="space-y-2">` +
@@ -336,6 +335,36 @@ export function mountPush({ ctx, state, t, lang, onCloseMenus }) {
                 allOffNote +
             `</div>`
         );
+    }
+
+    /** Update switch states & all-off hint in-place so focus and slide animations stay smooth. */
+    function syncToggleRowsInPlace() {
+        if (!modalBody) return;
+        const inputs = $$("[data-alert-key]", modalBody);
+        if (!inputs.length) return;
+        const disabled = subscribed ? busyAction === "disable" : busyAction === "enable";
+        inputs.forEach((input) => {
+            const key = input.getAttribute("data-alert-key");
+            if (key && key in alerts) {
+                input.checked = Boolean(alerts[key]);
+                input.disabled = disabled;
+            }
+        });
+        const allOff = Object.values(alerts).every((v) => !v);
+        const note = $("[data-alerts-all-off]", modalBody);
+        if (note) setHidden(note, !allOff);
+    }
+
+    /** Only unsubscribe the browser PushSubscription if its SW scope is dedicated (not shared root "/"). */
+    async function safeLocalUnsubscribe(sub, existingReg = null) {
+        if (!sub) return;
+        try {
+            const reg = existingReg || await findExistingRegistration();
+            const rootHref = new URL("/", location.href).href;
+            if (subScope !== "/" && (!reg || reg.scope !== rootHref)) {
+                await sub.unsubscribe();
+            }
+        } catch (_) {}
     }
 
     function renderModal() {
@@ -503,7 +532,7 @@ export function mountPush({ ctx, state, t, lang, onCloseMenus }) {
                 const nextAlerts = { ...alerts, [key]: input.checked };
                 if (!subscribed) {
                     alerts = nextAlerts;
-                    renderModal();
+                    syncToggleRowsInPlace();
                     return;
                 }
                 queuePreferenceUpdate(nextAlerts);
@@ -543,14 +572,16 @@ export function mountPush({ ctx, state, t, lang, onCloseMenus }) {
             confirmedAlerts = { ...alerts };
             if (res.data.subscribed) {
                 subscribed = true;
+                const serverLang = String(res.data.lang || "").trim().toLowerCase();
+                const activeLang = lang();
+                if (activeLang && serverLang !== activeLang) {
+                    syncLang(activeLang);
+                }
             } else {
                 // Server pruned or revoked this subscription — clean up stale local registration
                 // ONLY if this registration is dedicated to this subscription's scope (not shared root "/").
                 subscribed = false;
-                const rootHref = new URL("/", location.href).href;
-                if (subScope !== "/" && reg.scope !== rootHref) {
-                    try { await sub.unsubscribe(); } catch (_) {}
-                }
+                await safeLocalUnsubscribe(sub, reg);
                 currentSub = null;
             }
             syncHeaderAndPrompt();
@@ -653,23 +684,26 @@ export function mountPush({ ctx, state, t, lang, onCloseMenus }) {
         const seq = ++prefsSeq;
         const targetAlerts = normalizeAlerts(nextAlerts, alerts);
         alerts = targetAlerts;
-        if (modal.open) renderModal();
+        if (modal.open) syncToggleRowsInPlace();
 
         prefsQueue = prefsQueue.then(async () => {
-            if (!subscribed || !currentSub) return;
+            if (!subscribed || !currentSub || busyAction === "disable") return;
+            const ep = currentSub.endpoint;
             try {
                 const res = await postPush("preferences", {
-                    endpoint: currentSub.endpoint,
+                    endpoint: ep,
                     lang: lang(),
                     alerts: targetAlerts,
                 });
+                // Guard against concurrent disableAlerts() while this request was in flight.
+                if (!subscribed || !currentSub || busyAction === "disable" || currentSub.endpoint !== ep) return;
                 if (res.status === 403) {
                     handleServerDisabled(true);
                     return;
                 }
                 if (res.status === 404) {
                     subscribed = false;
-                    try { await currentSub.unsubscribe(); } catch (_) {}
+                    await safeLocalUnsubscribe(currentSub);
                     currentSub = null;
                     syncHeaderAndPrompt();
                     if (modal.open) renderModal();
@@ -679,7 +713,7 @@ export function mountPush({ ctx, state, t, lang, onCloseMenus }) {
                 if (res.status === 429) {
                     if (seq === prefsSeq) {
                         alerts = { ...confirmedAlerts };
-                        if (modal.open) renderModal();
+                        if (modal.open) syncToggleRowsInPlace();
                     }
                     toast(t("alerts_err_rate_limit"), "warn");
                     return;
@@ -687,7 +721,7 @@ export function mountPush({ ctx, state, t, lang, onCloseMenus }) {
                 if (!res.ok || !res.data) {
                     if (seq === prefsSeq) {
                         alerts = { ...confirmedAlerts };
-                        if (modal.open) renderModal();
+                        if (modal.open) syncToggleRowsInPlace();
                     }
                     toast(t("alerts_err_generic"), "error");
                     return;
@@ -696,12 +730,13 @@ export function mountPush({ ctx, state, t, lang, onCloseMenus }) {
                 confirmedAlerts = normalizeAlerts(res.data.alerts, targetAlerts);
                 if (seq === prefsSeq) {
                     alerts = { ...confirmedAlerts };
-                    if (modal.open) renderModal();
+                    if (modal.open) syncToggleRowsInPlace();
                 }
             } catch (_) {
+                if (!subscribed || !currentSub || busyAction === "disable" || currentSub.endpoint !== ep) return;
                 if (seq === prefsSeq) {
                     alerts = { ...confirmedAlerts };
-                    if (modal.open) renderModal();
+                    if (modal.open) syncToggleRowsInPlace();
                 }
                 toast(t("alerts_err_generic"), "error");
             }
@@ -714,6 +749,9 @@ export function mountPush({ ctx, state, t, lang, onCloseMenus }) {
         if (modal.open) renderModal();
 
         try {
+            // Ensure any in-flight language or toggle sync lands on the server before sending the test push.
+            await prefsQueue;
+            if (!subscribed || !currentSub) return;
             const res = await postPush("test", { endpoint: currentSub.endpoint });
             if (res.status === 403) {
                 handleServerDisabled(true);
@@ -722,7 +760,7 @@ export function mountPush({ ctx, state, t, lang, onCloseMenus }) {
             if (res.status === 404 || res.status === 410) {
                 subscribed = false;
                 devices = Math.max(0, devices - 1);
-                try { await currentSub.unsubscribe(); } catch (_) {}
+                await safeLocalUnsubscribe(currentSub);
                 currentSub = null;
                 toast(t("alerts_err_expired_sub"), "warn");
                 return;
@@ -748,13 +786,14 @@ export function mountPush({ ctx, state, t, lang, onCloseMenus }) {
     async function disableAlerts() {
         if (busyAction || !currentSub) return;
         busyAction = "disable";
+        prefsSeq++;
         if (modal.open) renderModal();
 
         try {
             const endpoint = currentSub.endpoint;
             const res = await postPush("unsubscribe", { endpoint });
             if (res.status === 403) {
-                try { await currentSub.unsubscribe(); } catch (_) {}
+                await safeLocalUnsubscribe(currentSub);
                 handleServerDisabled(true);
                 return;
             }
@@ -766,7 +805,7 @@ export function mountPush({ ctx, state, t, lang, onCloseMenus }) {
                 toast(t("alerts_err_generic"), "error");
                 return;
             }
-            try { await currentSub.unsubscribe(); } catch (_) {}
+            await safeLocalUnsubscribe(currentSub);
             currentSub = null;
             subscribed = false;
             devices = Number(res.data && res.data.devices) || 0;

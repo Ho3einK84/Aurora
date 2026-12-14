@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, mkdtempSync, copyFileSync, rmSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync, mkdtempSync, copyFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -18,7 +18,7 @@ import {
     parseLinks, configLabel, countryOf, normSearch, protocolBadge, protocolOf,
 } from "../src/configs.js";
 import {
-    isOvpnLink, isWgLink, isAwgLink, profileLabel, ovpnLabel, mergeProfiles,
+    isOvpnLink, isWgLink, isAwgLink, profileLabel, ovpnLabel, mergeProfiles, rewriteProxyAssetUrl,
 } from "../src/vpn.js";
 import { dateOf, usageValOf, trimPreCreationZeros } from "../src/usage.js";
 import {
@@ -30,7 +30,29 @@ import {
     calendarDaysBetween,
     DAY_MS,
 } from "../src/lifecycle.js";
-import { importUrl } from "../src/apps.js";
+import {
+    importUrl,
+    applyGithubProxy,
+    isStoreUrl,
+    isDirectBinaryUrl,
+    matchGithubAssets,
+    pickArchEntry,
+    detectOsSync,
+    detectArchSync,
+    resolveSyncDownload,
+    resolveAppDownload,
+    collectAppVariants,
+    filterAndSortApps,
+} from "../src/apps.js";
+import {
+    parseExpireSec,
+    deriveState,
+    detectProxyPrefixFromPaths,
+    resolveWebPushConfig,
+    isSafeLogoUrl,
+    collectVpnProtocols,
+    hasXhttpConfig,
+} from "../src/app.js";
 import { qrSvg } from "../src/qr.js";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -103,6 +125,14 @@ test("i18n.js — all 4 dictionaries have 100% key parity and fmtRelative promot
     assert.equal(fmtDaysUnit(5, "ru"), "дней");
     assert.equal(fmtHoursUnit(2, "ru"), "часа");
     assert.equal(fmtDevicesUnit(1, "en"), "device");
+
+    // Every Persian string containing `٪` must BiDi-isolate the percent token (`\u2066…٪\u2069`)
+    // so RTL engines never flip `۸۰٪` to `٪۸۰`.
+    for (const [key, val] of Object.entries(I18N.fa)) {
+        if (typeof val === "string" && val.includes("٪")) {
+            assert.match(val, /\u2066[۰-۹0-9]+٪\u2069/, `I18N.fa.${key} must BiDi-isolate Persian percent sign: ${JSON.stringify(val)}`);
+        }
+    }
 });
 
 test("configs.js — normSearch & countryOf support Mathematical Unicode, flags, ISO codes, and Persian", () => {
@@ -407,6 +437,13 @@ test("lifecycle.js — computeBurnRate & computeServiceForecast cover reset safe
 test("apps.js, qr.js & format.js — deep links, QR SVG, and filename/HTML escaping", () => {
     const deep = importUrl("v2rayng://install-sub?url={url_enc}&name={name}", "https://ex.com/sub/a", "ali");
     assert.equal(deep, "v2rayng://install-sub?url=https%3A%2F%2Fex.com%2Fsub%2Fa&name=ali");
+    assert.equal(importUrl("hiddify://import/{url}#{name}", "https://ex.com/sub/a", "ali"), "hiddify://import/https://ex.com/sub/a#ali");
+    assert.equal(importUrl("hiddify://import/{url}#{name}", "https://ex.com/sub/a", "My VPN"), "hiddify://import/https://ex.com/sub/a#My%20VPN");
+    assert.equal(importUrl("hiddify://import/{url}#{name}", "https://ex.com/sub/a", ""), "hiddify://import/https://ex.com/sub/a", "Empty username must not leave dangling #");
+    assert.equal(importUrl("hiddify://import/{url}#{name}", "https://ex.com/sub/a", "   "), "hiddify://import/https://ex.com/sub/a", "Whitespace username must not leave dangling #");
+    assert.equal(importUrl("hiddify://import/{url}#{name}", "https://ex.com/sub/a", 0), "hiddify://import/https://ex.com/sub/a#0", "Numeric 0 username must be preserved");
+    assert.equal(importUrl("hiddify://import/{url}#{name}", "https://ex.com/sub/{name}", ""), "hiddify://import/https://ex.com/sub/{name}", "Single-pass replace must not re-expand inside subUrl");
+    assert.equal(importUrl("clash://install-config?url={url_enc}&name={name}", "https://ex.com/sub/a", ""), "clash://install-config?url=https%3A%2F%2Fex.com%2Fsub%2Fa&name=");
     assert.equal(importUrl("javascript:alert(1)", "https://ex.com", "a"), "");
 
     const svg = qrSvg("https://example.com/sub/alice");
@@ -493,9 +530,622 @@ test("install.sh — patch_branding safely handles '};' and '$' in branding fiel
         assert.ok(afterAuto.includes('dir="rtl"'));
         assert.ok(afterAuto.includes('data-theme="auroralight"'));
 
-        // Verify build guard passes on the patched file!
-        execFileSync("node", [resolve(ROOT, "scripts/build.mjs"), "--guard-only"], { cwd: ROOT });
+        // Verify build guard ACTUALLY passes on the patched targetFile!
+        execFileSync("node", [resolve(ROOT, "scripts/build.mjs"), "--guard-only", targetFile], { cwd: ROOT });
+
+        // Test pongo2 delimiter neutralization in --brand (must NOT crash Rebecca's renderer!)
+        execFileSync("bash", [
+            scriptPath,
+            "--target", targetFile,
+            "--brand", "Sky {{VIP}} {%x%} $Link",
+        ], { env: { ...process.env, PATH: process.env.PATH } });
+        execFileSync("node", [resolve(ROOT, "scripts/build.mjs"), "--guard-only", targetFile], { cwd: ROOT });
+
+        // Test --alerts and --github-proxy flags + clearing with '-'
+        execFileSync("bash", [
+            scriptPath,
+            "--target", targetFile,
+            "--alerts", "0",
+            "--github-proxy", "https://gh.example.ir/",
+        ], { env: { ...process.env, PATH: process.env.PATH } });
+        const afterProxy = readFileSync(targetFile, "utf8");
+        const mProxy = /window\.AURORA_BRAND\s*=\s*(\{[\s\S]*?\});<\/script>/.exec(afterProxy);
+        const proxyBrand = JSON.parse(mProxy[1]);
+        assert.equal(proxyBrand.alerts, false);
+        assert.equal(proxyBrand.githubProxy, "https://gh.example.ir/");
+
+        execFileSync("bash", [
+            scriptPath,
+            "--target", targetFile,
+            "--alerts", "1",
+            "--github-proxy", "-",
+        ], { env: { ...process.env, PATH: process.env.PATH } });
+        const afterClear = readFileSync(targetFile, "utf8");
+        const mClear = /window\.AURORA_BRAND\s*=\s*(\{[\s\S]*?\});<\/script>/.exec(afterClear);
+        const clearBrand = JSON.parse(mClear[1]);
+        assert.equal("alerts" in clearBrand, false, "--alerts 1 should re-enable alerts");
+        assert.equal("githubProxy" in clearBrand, false, "--github-proxy - should clear githubProxy");
+
+        // Test interactive prompt_branding_wizard wiring for CUR_ALERTS & CUR_GH_PROXY
+        const runWizard = (stdinLines) => {
+            execFileSync("bash", [
+                "-c",
+                'source <(sed \'/^main "\\$@"$/d\' "$1"); prompt_branding_wizard "$2"',
+                "_",
+                scriptPath,
+                targetFile,
+            ], {
+                input: stdinLines.join("\n") + "\n",
+                env: {
+                    ...process.env,
+                    AURORA_INSTALL_REEXEC: "1",
+                    AURORA_USE_STDIN: "1",
+                    PATH: process.env.PATH,
+                },
+            });
+            const html = readFileSync(targetFile, "utf8");
+            const match = /window\.AURORA_BRAND\s*=\s*(\{[\s\S]*?\});<\/script>/.exec(html);
+            assert.ok(match, "window.AURORA_BRAND must stay valid after wizard");
+            return JSON.parse(match[1]);
+        };
+
+        // Disable alerts (2) and set GitHub download mirror via wizard prompts
+        const wiz1 = runWizard([
+            "WizardBrand", // Brand Name
+            "",            // Support Link (keep)
+            "",            // Logo URL
+            "",            // Announcement Banner
+            "",            // Language (keep)
+            "",            // Theme (keep)
+            "",            // Server Breakdown (keep)
+            "2",           // Smart Web Push Alerts -> disable
+            "https://gh-mirror.example.ir/", // GitHub Download Mirror
+        ]);
+        assert.equal(wiz1.name, "WizardBrand");
+        assert.equal(wiz1.alerts, false, "Wizard choice 2 must set alerts:false");
+        assert.equal(wiz1.githubProxy, "https://gh-mirror.example.ir/", "Wizard must save githubProxy");
+
+        // Pressing Enter on every prompt must preserve CUR_ALERTS=0 and CUR_GH_PROXY
+        const wiz2 = runWizard(["", "", "", "", "", "", "", "", ""]);
+        assert.equal(wiz2.alerts, false, "Wizard Enter default must preserve CUR_ALERTS=0");
+        assert.equal(wiz2.githubProxy, "https://gh-mirror.example.ir/", "Wizard Enter default must preserve CUR_GH_PROXY");
+
+        // Unrecognized typos must preserve disabled flags instead of flipping them to enabled
+        const wizTypo = runWizard(["", "", "", "", "", "", "xyz", "xyz", ""]);
+        assert.equal(wizTypo.serverBreakdown, false, "Wizard typo must preserve CUR_SERVER_BREAKDOWN=0");
+        assert.equal(wizTypo.alerts, false, "Wizard typo must preserve CUR_ALERTS=0");
+
+        // Re-enable alerts (1) & serverBreakdown (y) and clear mirror with '-'
+        const wiz3 = runWizard(["", "", "", "", "", "", "y", "1", "-"]);
+        assert.equal(wiz3.serverBreakdown, true, "Wizard 'y' must re-enable serverBreakdown");
+        assert.equal("alerts" in wiz3, false, "Wizard choice 1 must re-enable alerts");
+        assert.equal("githubProxy" in wiz3, false, "Wizard '-' must clear githubProxy");
+
+        // Shorthand 'n' must disable both serverBreakdown and alerts
+        const wizNo = runWizard(["", "", "", "", "", "", "n", "n", ""]);
+        assert.equal(wizNo.serverBreakdown, false, "Wizard 'n' must disable serverBreakdown");
+        assert.equal(wizNo.alerts, false, "Wizard 'n' must disable alerts");
+
+        // Interactive Option 3 must honor --target as the default Template path (not live production path!)
+        const stubBin = join(tmpDir, "stub-bin");
+        mkdirSync(stubBin, { recursive: true });
+        writeFileSync(join(stubBin, "systemctl"), "#!/usr/bin/env bash\nexit 1\n", { mode: 0o755 });
+        execFileSync("bash", [scriptPath, "--target", targetFile], {
+            input: [
+                "3",           // Customize Existing Template
+                "",            // Enter MUST keep --target (targetFile), NOT /var/lib/rebecca/...
+                "MenuBrand",   // Brand Name
+                "", "", "", "", "", "1", "1", "https://menu.mirror.ir/",
+            ].join("\n") + "\n",
+            env: {
+                ...process.env,
+                AURORA_INSTALL_REEXEC: "1",
+                AURORA_USE_STDIN: "1",
+                AURORA_ALLOW_NON_ROOT: "1",
+                PATH: `${stubBin}:${process.env.PATH}`,
+            },
+        });
+        const afterMenu = readFileSync(targetFile, "utf8");
+        const mMenu = /window\.AURORA_BRAND\s*=\s*(\{[\s\S]*?\});<\/script>/.exec(afterMenu);
+        const menuBrand = JSON.parse(mMenu[1]);
+        assert.equal(menuBrand.name, "MenuBrand", "Interactive Option 3 Enter must patch --target");
+        assert.equal(menuBrand.githubProxy, "https://menu.mirror.ir/");
+        assert.equal("alerts" in menuBrand, false);
+        execFileSync("node", [resolve(ROOT, "scripts/build.mjs"), "--guard-only", targetFile], { cwd: ROOT });
     } finally {
         rmSync(tmpDir, { recursive: true, force: true });
+    }
+});
+
+test("apps.json & apps.js — catalogue integrity, regex filters (rejecting .sig/-fdroid/-dev-/-legacy), and 4-layer resolver", async () => {
+    const catalogue = JSON.parse(readFileSync(resolve(ROOT, "src/apps.json"), "utf8"));
+    assert.ok(Array.isArray(catalogue) && catalogue.length >= 18, "Catalogue should include all proxy & VPN clients");
+
+    // 1. Validate every entry & compile every regex
+    const byId = new Map();
+    for (const app of catalogue) {
+        assert.ok(app.id && app.name, "Each app needs id and name");
+        assert.ok(!byId.has(app.id), `Duplicate app id: ${app.id}`);
+        byId.set(app.id, app);
+        assert.ok(Array.isArray(app.os) && app.os.length > 0, `${app.name} needs os[]`);
+        if (app.github && app.github.assets) {
+            for (const [os, pats] of Object.entries(app.github.assets)) {
+                assert.ok(app.fallbackDownloads && app.fallbackDownloads[os] && app.fallbackDownloads[os].url,
+                    `${app.name} [${os}] must ship verified fallbackDownloads`);
+                for (const pat of Object.values(pats)) {
+                    assert.doesNotThrow(() => new RegExp(pat));
+                }
+            }
+        }
+    }
+
+    // 2. Regex precision against realistic noisy GitHub asset lists
+    const mkAssets = (names) => names.map((n, i) => ({
+        name: n,
+        browser_download_url: `https://github.com/org/repo/releases/download/v1/${n}`,
+        size: (i + 1) * 1024 * 1024,
+    }));
+
+    const v2ng = matchGithubAssets(mkAssets([
+        "v2rayN-public-key.asc",
+        "v2rayNG_2.3.15-fdroid_arm64-v8a.apk",
+        "v2rayNG_2.3.15-fdroid_arm64-v8a.apk.sig",
+        "v2rayNG_2.3.15_arm64-v8a.apk.sig",
+        "v2rayNG_2.3.15_arm64-v8a.apk",
+        "v2rayNG_2.3.15_universal.apk",
+        "v2rayNG_2.3.15_armeabi-v7a.apk",
+        "v2rayNG_2.3.15_x86_64.apk",
+    ]), byId.get("v2rayng").github.assets.Android);
+    assert.equal(v2ng.byKey.arm64.name, "v2rayNG_2.3.15_arm64-v8a.apk");
+    assert.equal(v2ng.byKey.default.name, "v2rayNG_2.3.15_universal.apk");
+
+    const flclash = matchGithubAssets(mkAssets([
+        "FlClash-dev-0.9.5-android-arm64.apk",
+        "FlClash-dev-0.9.5-windows-amd64-setup.exe",
+        "FlClash-0.9.5-android-arm64.apk",
+        "FlClash-0.9.5-windows-amd64-setup.exe",
+        "FlClash-0.9.5-SHA256SUMS",
+    ]), byId.get("flclash").github.assets.Android);
+    assert.equal(flclash.byKey.arm64.name, "FlClash-0.9.5-android-arm64.apk");
+
+    const sbox = matchGithubAssets(mkAssets([
+        "SFA-1.14.9-legacy-android-5-arm64-v8a.apk",
+        "SFA-1.14.9-legacy-android-5-universal.apk",
+        "SFA-1.14.9-arm64-v8a.apk",
+        "SFA-1.14.9-universal.apk",
+    ]), byId.get("sing-box").github.assets.Android);
+    assert.equal(sbox.byKey.arm64.name, "SFA-1.14.9-arm64-v8a.apk");
+    assert.equal(sbox.byKey.default.name, "SFA-1.14.9-universal.apk");
+
+    const cvr = matchGithubAssets(mkAssets([
+        "Clash.Verge_2.5.10_x64_fixed_webview2-setup.exe",
+        "Clash.Verge_2.5.10_x64-setup.exe.sig",
+        "Clash.Verge_2.5.10_x64-setup.exe",
+        "Clash.Verge_2.5.10_arm64-setup.exe",
+    ]), byId.get("clash-verge-rev").github.assets.Windows);
+    assert.equal(cvr.byKey.x64.name, "Clash.Verge_2.5.10_x64-setup.exe");
+    assert.equal(cvr.byKey.arm64.name, "Clash.Verge_2.5.10_arm64-setup.exe");
+
+    const throne = matchGithubAssets(mkAssets([
+        "Throne-1.4.6-debian-amd64-system-qt.deb",
+        "Throne-1.4.6-debian-amd64.deb",
+        "Throne-1.4.6-macoslegacy-amd64.zip",
+        "Throne-1.4.6-windowslegacy64.zip",
+    ]), byId.get("throne").github.assets.Linux);
+    assert.equal(throne.byKey.x64.name, "Throne-1.4.6-debian-amd64.deb");
+
+    const amnezia = matchGithubAssets(mkAssets([
+        "AmneziaVPN_5.1.1.10_android9-10_arm64-v8a.apk",
+        "AmneziaVPN_5.1.1.10_android11+_arm64-v8a.apk",
+    ]), byId.get("amneziavpn").github.assets.Android);
+    assert.equal(amnezia.byKey.arm64.name, "AmneziaVPN_5.1.1.10_android11+_arm64-v8a.apk");
+
+    // 3. Layer 0 synchronous & async direct download (0 API calls)
+    const syncHappWinArm = resolveSyncDownload(byId.get("happ"), "Windows", "arm64");
+    assert.ok(syncHappWinArm && typeof syncHappWinArm.then !== "function", "resolveSyncDownload must return synchronously (not a Promise)");
+    assert.equal(syncHappWinArm.source, "direct");
+    assert.match(syncHappWinArm.url, /setup-Happ\.arm64\.exe$/);
+
+    const syncHappIos = resolveSyncDownload(byId.get("happ"), "iOS", "", { githubProxy: "https://gh.example.ir/" });
+    assert.equal(syncHappIos.source, "store");
+    assert.equal(syncHappIos.url, syncHappIos.rawUrl, "App Store URL must never be rewritten through githubProxy");
+
+    const syncLegacy = resolveSyncDownload(
+        { name: "LegacyApp", os: ["Android"], link: "https://example.com/client.apk" },
+        "Android",
+        "arm64"
+    );
+    assert.equal(syncLegacy.source, "direct");
+    assert.equal(syncLegacy.url, "https://example.com/client.apk");
+    const syncEmptyPatterns = resolveSyncDownload(
+        { name: "EmptyGh", os: ["Android"], github: { repo: "a/b", assets: { Android: {} } }, link: "https://example.com/client.apk" },
+        "Android",
+        "arm64"
+    );
+    assert.equal(syncEmptyPatterns?.source, "direct", "Empty github.assets[os] must fall back synchronously");
+    assert.equal(resolveSyncDownload(null, "Android", ""), null);
+
+    let fetchCalls = 0;
+    const happWinArm = await resolveAppDownload(byId.get("happ"), "Windows", "arm64", {
+        fetchFn: async () => { fetchCalls++; throw new Error("should not call API for Layer 0"); },
+    });
+    assert.equal(fetchCalls, 0);
+    assert.equal(happWinArm.source, "direct");
+    assert.match(happWinArm.url, /setup-Happ\.arm64\.exe$/);
+
+    const happIos = await resolveAppDownload(byId.get("happ"), "iOS", "");
+    assert.equal(happIos.source, "store");
+    assert.equal(isStoreUrl(happIos.url), true);
+    assert.equal(isDirectBinaryUrl(happWinArm.url), true);
+
+    // 4. Layer 2 GitHub API -> Layer 1 6h Cache (sync + async) -> Expiry -> Layer 3 403 Fallback
+    const memStore = new Map();
+    const storageGet = (k) => (memStore.has(k) ? memStore.get(k) : null);
+    const storageSet = (k, v) => { memStore.set(k, v); };
+    let apiHits = 0;
+    const okFetch = async () => {
+        apiHits++;
+        return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+                tag_name: "9.9.9",
+                assets: mkAssets([
+                    "v2rayNG_9.9.9-fdroid_arm64-v8a.apk",
+                    "v2rayNG_9.9.9_arm64-v8a.apk",
+                    "v2rayNG_9.9.9_universal.apk",
+                ]),
+            }),
+        };
+    };
+
+    const t0 = 1_800_000_000_000;
+    // Uncached GitHub app must return null from resolveSyncDownload so caller runs async Layer-2 API
+    assert.equal(
+        resolveSyncDownload(byId.get("v2rayng"), "Android", "arm64", { storageGet, nowMs: t0 }),
+        null,
+        "Uncached GitHub release must return null from resolveSyncDownload"
+    );
+
+    const rLive = await resolveAppDownload(byId.get("v2rayng"), "Android", "arm64", {
+        fetchFn: okFetch, storageGet, storageSet, nowMs: t0,
+    });
+    assert.equal(apiHits, 1);
+    assert.equal(rLive.source, "github");
+    assert.equal(rLive.version, "9.9.9");
+    assert.match(rLive.url, /v2rayNG_9\.9\.9_arm64-v8a\.apk$/);
+
+    // Within 6h TTL, resolveSyncDownload resolves Layer-1 cache synchronously!
+    const syncCached = resolveSyncDownload(byId.get("v2rayng"), "Android", "arm64", {
+        storageGet, nowMs: t0 + 2 * 3600 * 1000, githubProxy: "https://gh.example.ir/",
+    });
+    assert.ok(syncCached && syncCached.source === "cache");
+    assert.equal(syncCached.version, "9.9.9");
+    assert.ok(syncCached.url.startsWith("https://gh.example.ir/https://github.com/"));
+    assert.match(syncCached.url, /v2rayNG_9\.9\.9_arm64-v8a\.apk$/);
+
+    // After 6h TTL expiry, resolveSyncDownload returns null so async Layer-2 refreshes
+    assert.equal(
+        resolveSyncDownload(byId.get("v2rayng"), "Android", "arm64", { storageGet, nowMs: t0 + 7 * 3600 * 1000 }),
+        null,
+        "Expired GitHub cache must return null from resolveSyncDownload"
+    );
+
+    // Cached partial release (0 assets matching OS) falls back synchronously to Layer-3 fallbackDownloads
+    memStore.set("aurora_gh_rel:KaringX/karing", JSON.stringify({
+        ts: t0,
+        tag: "v9.9.9",
+        assets: [{ name: "karing_9.9.9_macos_universal.dmg", url: "https://github.com/KaringX/karing/releases/download/v9.9.9/karing_9.9.9_macos_universal.dmg", size: 1234 }],
+    }));
+    const syncPartialFb = resolveSyncDownload(byId.get("karing"), "Windows", "x64", {
+        storageGet, nowMs: t0 + 1000,
+    });
+    assert.ok(syncPartialFb && syncPartialFb.source === "fallback");
+    assert.match(syncPartialFb.url, /windows_x64\.exe$/);
+
+    // Second async call within 6h must serve from cache without hitting API
+    const rCached = await resolveAppDownload(byId.get("v2rayng"), "Android", "default", {
+        fetchFn: okFetch, storageGet, storageSet, nowMs: t0 + 2 * 3600 * 1000,
+    });
+    assert.equal(apiHits, 1);
+    assert.equal(rCached.source, "cache");
+    assert.match(rCached.url, /v2rayNG_9\.9\.9_universal\.apk$/);
+
+    // After 6h expiry + HTTP 403 rate limit -> Layer 3 verified fallbackDownloads!
+    const rFallback = await resolveAppDownload(byId.get("v2rayng"), "Android", "arm64", {
+        fetchFn: async () => ({ ok: false, status: 403 }),
+        storageGet,
+        storageSet,
+        nowMs: t0 + 7 * 3600 * 1000,
+        githubProxy: "https://gh.example.ir/",
+    });
+    assert.equal(rFallback.source, "fallback");
+    assert.ok(rFallback.url.startsWith("https://gh.example.ir/https://github.com/2dust/v2rayNG/releases/download/"));
+    assert.match(rFallback.url, /arm64-v8a\.apk$/);
+
+    // 5. githubProxy & importUrl rewriting safety (including $& replacement metacharacters)
+    const ghBin = "https://github.com/Happ-proxy/happ-android/releases/latest/download/Happ.apk";
+    assert.equal(applyGithubProxy(ghBin, "https://gh.example.ir/"), "https://gh.example.ir/" + ghBin);
+    assert.equal(applyGithubProxy(ghBin, "https://gh.example.ir/?u={url_enc}"), "https://gh.example.ir/?u=" + encodeURIComponent(ghBin));
+    const dollarBin = "https://github.com/org/repo/releases/download/v1/App-$&.apk";
+    assert.equal(applyGithubProxy(dollarBin, "https://gh.example.ir/{url}"), "https://gh.example.ir/" + dollarBin);
+    assert.equal(importUrl("happ://add/{url}", "https://ex.com/sub/tok$&123", "ali"), "happ://add/https://ex.com/sub/tok$&123");
+    assert.equal(applyGithubProxy("https://apps.apple.com/app/happ/id6504287215", "https://gh.example.ir/"), "https://apps.apple.com/app/happ/id6504287215");
+    assert.equal(applyGithubProxy("https://api.github.com/repos/2dust/v2rayNG/releases/latest", "https://gh.example.ir/"), "https://api.github.com/repos/2dust/v2rayNG/releases/latest");
+    assert.equal(applyGithubProxy(ghBin, "javascript:alert(1)"), ghBin);
+
+    // 6. OS & architecture detection + priority picker
+    assert.equal(detectOsSync("Mozilla/5.0 (Linux; Android 14; SM-S928B) AppleWebKit/537.36"), "Android");
+    assert.equal(detectOsSync("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)"), "iOS");
+    assert.equal(detectOsSync("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)", 5), "iOS", "iPadOS desktop Safari must detect as iOS");
+    assert.equal(detectOsSync("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)", 0), "macOS");
+    assert.equal(detectOsSync("Mozilla/5.0 (Windows NT 10.0; Win64; x64)"), "Windows");
+    assert.equal(detectOsSync("Mozilla/5.0 (X11; Ubuntu; Linux x86_64)"), "Linux");
+    assert.equal(detectOsSync("CustomBot/1.0"), "", "Unknown UA must return empty OS so no tab falsely claims 'best for this device'");
+
+    assert.equal(detectArchSync("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)", "Apple M3 GPU"), "arm64");
+    assert.equal(detectArchSync("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)", "Intel Iris Plus"), "x64");
+    assert.equal(detectArchSync("Mozilla/5.0 (Windows NT 10.0; Win64; x64)"), "x64");
+    assert.equal(detectArchSync("Mozilla/5.0 (Linux; Android 14; arm64-v8a)"), "arm64");
+    assert.equal(pickArchEntry({ arm64: "A", default: "U" }, "arm64").value, "A");
+    assert.equal(pickArchEntry({ arm64: "A", default: "U" }, "").value, "U");
+
+    // 7. Smart VPN app hiding & XHTTP sorting
+    const xrayOnlyAndroid = filterAndSortApps(catalogue, "Android", {
+        hasXhttp: true,
+        activeVpnProtocols: new Set(),
+        showAllVpn: false,
+    });
+    assert.equal(xrayOnlyAndroid.shown.some((a) => a.category === "vpn"), false, "VPN apps hidden by default on Xray-only sub");
+    assert.ok(xrayOnlyAndroid.hiddenVpnCount >= 4, "Hidden VPN count reported for toggle button");
+    const sboxIdx = xrayOnlyAndroid.shown.findIndex((a) => a.id === "sing-box");
+    const happIdx = xrayOnlyAndroid.shown.findIndex((a) => a.id === "happ");
+    assert.ok(happIdx >= 0 && sboxIdx > happIdx, "sing-box should sort below XHTTP-compatible apps when XHTTP is present");
+
+    const withAwg = filterAndSortApps(catalogue, "Android", {
+        hasXhttp: true,
+        activeVpnProtocols: new Set(["awg"]),
+        showAllVpn: false,
+    });
+    assert.ok(withAwg.shown.some((a) => a.id === "amneziawg"), "AmneziaWG auto-shown when awg protocol is active");
+    assert.equal(withAwg.shown.some((a) => a.id === "wireguard"), false, "Unmatched WireGuard stays hidden");
+
+    const toggledAll = filterAndSortApps(catalogue, "Android", {
+        hasXhttp: false,
+        activeVpnProtocols: new Set(),
+        showAllVpn: true,
+    });
+    assert.ok(toggledAll.shown.some((a) => a.id === "openvpn-connect") && toggledAll.hiddenVpnCount === 0);
+
+    // 8. collectAppVariants: EVERY app+OS in catalogue has non-empty labels & a best item across arches
+    const karingMac = collectAppVariants(byId.get("karing"), "macOS", "arm64");
+    assert.ok(karingMac.items.length >= 3, "Karing macOS should include dmg, pkg, and App Store");
+    assert.equal(karingMac.items[0].best, true);
+    assert.ok(karingMac.items.some((it) => it.kind === "store"));
+
+    for (const app of catalogue) {
+        for (const os of app.os) {
+            for (const arch of ["", "arm64", "x64"]) {
+                const res = collectAppVariants(app, os, arch);
+                assert.ok(res.items.length > 0, `${app.name} [${os}] (${arch || "default"}) must have modal variants`);
+                assert.equal(res.items[0].best, true, `${app.name} [${os}] (${arch || "default"}) must mark top item best`);
+                for (const item of res.items) {
+                    assert.ok(item.label && item.label.trim().length > 0, `${app.name} [${os}] variant has blank label`);
+                }
+            }
+        }
+    }
+
+    // 9. collectAppVariants falls back to fallbackDownloads when a live release has 0 matching OS assets
+    const karingPartial = collectAppVariants(byId.get("karing"), "Windows", "x64", {
+        release: {
+            tag: "v9.9.9",
+            assets: mkAssets(["karing_9.9.9_macos_universal.dmg"]),
+        },
+    });
+    assert.ok(karingPartial.items.length >= 2, "Partial upstream release must fall back to verified fallbackDownloads");
+    assert.equal(karingPartial.items[0].best, true);
+
+    // 10. collectAppVariants supports legacy window.AURORA_APPS entries with only `app.link`,
+    //     and never mislabels version numbers like `1.64.0` as `x64 (64-bit)`
+    const legacy = collectAppVariants(
+        { name: "MyCustomApp", os: ["Android"], link: "https://example.com/custom.apk", urlScheme: "my://add/{url}" },
+        "Android",
+        "arm64"
+    );
+    assert.equal(legacy.items.length, 1);
+    assert.equal(legacy.items[0].label, "custom.apk");
+    assert.equal(legacy.items[0].best, true);
+
+    const v2raynDesktop = byId.get("v2rayn").variants.Windows.find((v) => /windows-64-desktop\.zip$/.test(v.url));
+    assert.equal(v2raynDesktop?.label, "Windows x64 (Avalonia UI .zip)");
+
+    const ver64 = collectAppVariants({
+        name: "VerApp",
+        os: ["Android"],
+        github: { repo: "a/b", assets: { Android: { default: "^VerApp-.*\\.apk$" } } },
+        fallbackDownloads: {
+            Android: { version: "1.64.0", url: "https://github.com/a/b/releases/download/1.64.0/VerApp-1.64.0.apk" },
+        },
+    }, "Android", "");
+    assert.notEqual(ver64.items[0].label, "x64 (64-bit)", "Version containing 64 must not be mislabeled x64");
+
+    // 11. Cross-OS viewing (forCurrentDevice: false) never marks any variant as `best` ("Best for this device"),
+    //     while still sorting the primary installer first and omitting internal sorting flags
+    const karingIosOnAndroid = collectAppVariants(byId.get("karing"), "iOS", "", { forCurrentDevice: false });
+    assert.equal(karingIosOnAndroid.items.length, 1);
+    assert.equal(karingIosOnAndroid.items[0].best, false, "iOS variant viewed on Android must not be marked best for device");
+    assert.equal("_primary" in karingIosOnAndroid.items[0], false, "Internal _primary flag must not leak");
+
+    const happWinOnAndroid = collectAppVariants(byId.get("happ"), "Windows", "", { forCurrentDevice: false });
+    assert.ok(happWinOnAndroid.items.length >= 2);
+    assert.equal(happWinOnAndroid.items.some((it) => it.best), false, "No Windows variant may be marked best when viewed on Android");
+    assert.match(happWinOnAndroid.items[0].rawUrl, /x64\.exe$/, "Primary x64 installer should still appear first");
+
+    const karingAndroid = collectAppVariants(byId.get("karing"), "Android", "", { forCurrentDevice: true });
+    assert.equal(karingAndroid.items[0].label, "Universal", "Karing fat ARM APK should display clean Universal label");
+    assert.equal(karingAndroid.items[0].best, true, "Matching device OS marks primary variant best");
+});
+
+test("regression fixes — escapeAttr emojis, parseConfigMeta SNI/Host/Mode, PBK injection, deriveState ISO, Persian countries, proxy rewrites & unsorted lifecycle", () => {
+    // 1. escapeAttr preserves UTF-16 astral emoji surrogate pairs intact while escaping HTML breakout chars
+    const attr = escapeAttr('Germany 🇩🇪 "XHTTP" <ok>\nline2');
+    assert.ok(attr.includes("🇩🇪"), "Flag emoji must survive escapeAttr intact");
+    assert.ok(!attr.includes('"') && !attr.includes("<") && !attr.includes(">") && !attr.includes("\n"));
+    assert.ok(attr.includes("&#10;"), "Newlines must be entity-encoded");
+
+    // 2. parseConfigMeta extracts XHTTP mode and keeps SNI & Host distinct
+    const xhttpUri = "vless://uuid@edge.example.com:443?type=xhttp&mode=packet-up&security=tls&sni=sni.example.com&host=host.example.com&path=%2Fsplit#DE";
+    const meta = parseConfigMeta(xhttpUri);
+    assert.equal(meta.transport, "XHTTP");
+    assert.equal(meta.mode, "packet-up");
+    assert.equal(meta.sni, "sni.example.com");
+    assert.equal(meta.host, "host.example.com");
+
+    // 3. generatePbkEntry strips CRLF injection in server & username
+    const pbk = generatePbkEntry({
+        remark: "Test\r\n[Evil]",
+        server: "vpn.example.com\r\nAutoLogon=1",
+        username: "alice\nEvil=1",
+        protocol: "l2tp",
+    });
+    assert.ok(!pbk.includes("\r\nAutoLogon=1\r\n"), "CRLF injection into server must be stripped");
+    assert.ok(!pbk.includes("\nEvil=1"), "Newline injection into username must be stripped");
+
+    // 4. parseExpireSec & deriveState handle ISO dates and invalid strings safely
+    const futureIso = "2099-01-01T00:00:00Z";
+    const futureSec = parseExpireSec(futureIso);
+    assert.ok(futureSec > 4_000_000_000, "ISO date must parse to real epoch seconds, not 2099");
+    assert.equal(deriveState({ status: "active", statusClass: "active", expireRaw: futureIso, expire: futureSec }), "active");
+    assert.equal(parseExpireSec("not-a-date"), 0);
+    assert.equal(deriveState({ status: "active", statusClass: "active", expireRaw: "not-a-date", expire: 0 }), "active");
+
+    // 5. Proxy prefix detection & Web Push path dedup + logo URL guard + VPN protocol collector
+    assert.equal(detectProxyPrefixFromPaths("/subscription/sub/abc", ["/sub/abc"]), "/subscription");
+    const wp = resolveWebPushConfig({
+        webPushKey: "BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U",
+        webPushBase: "/subscription/sub/abc/push",
+    }, "/subscription", "/subscription/sub/abc");
+    assert.equal(wp.base, "/subscription/sub/abc/push", "Must NOT double-prefix /subscription/subscription/...");
+    assert.equal(isSafeLogoUrl("https://cdn.example.com/logo.png"), true);
+    assert.equal(isSafeLogoUrl("/assets/logo.png"), true);
+    assert.equal(isSafeLogoUrl("//evil.example.com/logo.png"), false);
+    assert.equal(isSafeLogoUrl("javascript:alert(1)"), false);
+
+    const protos = collectVpnProtocols({ ovpnLinks: ["https://x/a.ovpn"], wgLinks: [], awgLinks: [] }, { anyconnect: [{}] });
+    assert.equal(protos.has("ovpn"), true);
+    assert.equal(protos.has("anyconnect"), true);
+
+    // hasXhttpConfig detects both VLESS query-param and VMess JSON XHTTP configs
+    const vmessXhttp = "vmess://" + Buffer.from(JSON.stringify({ v: "2", ps: "DE", add: "ex.com", port: 443, net: "xhttp" })).toString("base64");
+    assert.equal(hasXhttpConfig([vmessXhttp]), true);
+    assert.equal(hasXhttpConfig(["vless://id@ex.com:443?type=tcp#DE"]), false);
+
+    // 6. Persian country detection (pre-compiled regexes)
+    assert.equal(countryOf("سرور آلمان ۱")?.code, "DE");
+    assert.equal(countryOf("هلند (XHTTP)")?.code, "NL");
+    assert.equal(countryOf("آمریکا ویژه")?.code, "US");
+    assert.equal(countryOf("ایرلند")?.code, "IE", "Ireland in Persian must not be shadowed by Iran");
+    assert.equal(countryOf("ایران رله")?.code, "IR");
+    assert.equal(countryOf("سوییس")?.code, "CH");
+
+    // 7. Cross-origin VPN asset proxy URL rewriting
+    assert.equal(
+        rewriteProxyAssetUrl(
+            "https://panel.blocked.com:2087/sub/alice/ov/DE.ovpn",
+            "https://panel.blocked.com:2087/sub/alice",
+            "https://proxy.ir/subscription/sub/alice"
+        ),
+        "/subscription/sub/alice/ov/DE.ovpn"
+    );
+    assert.equal(
+        rewriteProxyAssetUrl(
+            "https://other.cdn.com/file.ovpn",
+            "https://panel.blocked.com:2087/sub/alice",
+            "https://proxy.ir/subscription/sub/alice"
+        ),
+        "https://other.cdn.com/file.ovpn"
+    );
+
+    // 8. Defensive sorting in trimCycleZeros & computeEffectiveDays
+    const unordered = [
+        { date: "2026-11-26", used_traffic: 200_000_000 },
+        { date: "2026-11-24", used_traffic: 0 },
+        { date: "2026-11-25", used_traffic: 0 },
+    ];
+    const trimmed = trimCycleZeros(unordered, { createdAt: "2026-11-26T10:00:00Z" });
+    assert.equal(trimmed.length, 1);
+    assert.equal(trimmed[0].date, "2026-11-26");
+    const eff = computeEffectiveDays(unordered, { createdAt: "2026-11-26T00:00:00Z" }, Date.parse("2026-11-26T12:00:00Z"));
+    assert.equal(eff, 1);
+});
+
+test("static audit — i18n keys, HTML privacy/a11y invariants, CSS modal scroll-lock & hosting/index.php", () => {
+    // 1. Every literal i18n key referenced in src/*.js and src/index.html must exist in I18N.en
+    const enKeys = new Set(Object.keys(I18N.en));
+    const srcHtml = readFileSync(resolve(ROOT, "src/index.html"), "utf8");
+    const htmlKeyRe = /data-i18n(?:-(?:ph|title|label|dyn))?="([a-z0-9_]+)"/g;
+    let m;
+    while ((m = htmlKeyRe.exec(srcHtml))) {
+        assert.ok(enKeys.has(m[1]), `Missing i18n key in src/index.html: ${m[1]}`);
+    }
+    for (const file of ["app.js", "apps.js", "configs.js", "vpn.js", "usage.js", "push.js", "ui.js"]) {
+        const code = readFileSync(resolve(ROOT, "src", file), "utf8");
+        const jsKeyRe = /\bt\(\s*"([a-z0-9_]+)"\s*\)/g;
+        while ((m = jsKeyRe.exec(code))) {
+            assert.ok(enKeys.has(m[1]), `Missing i18n key in src/${file}: ${m[1]}`);
+        }
+    }
+    // Also ensure zero dead/unused keys remain in I18N.en
+    const allUiSrc = [srcHtml, ...["app.js", "apps.js", "configs.js", "vpn.js", "usage.js", "push.js", "ui.js"]
+        .map((f) => readFileSync(resolve(ROOT, "src", f), "utf8"))].join("\n");
+    const dynamicKeyRe = /^(?:status_|banner_|reset_|alerts_opt_)|_note$/;
+    for (const k of enKeys) {
+        if (k === "dir" || dynamicKeyRe.test(k)) continue;
+        assert.ok(new RegExp(`["']${k}["']`).test(allUiSrc), `Unused dead i18n key in src/i18n.js: ${k}`);
+    }
+
+    // 2. HTML privacy & accessibility invariants in built dist/index.html
+    const distHtml = readFileSync(resolve(ROOT, "dist/index.html"), "utf8");
+    assert.match(distHtml, /<meta\s+name="referrer"\s+content="no-referrer"/i, "no-referrer meta required");
+    const blankLinks = distHtml.match(/<a\b[^>]*target="_blank"[^>]*>/gi) || [];
+    for (const tag of blankLinks) {
+        assert.match(tag, /rel="[^"]*noreferrer[^"]*"/i, `target=_blank link missing noreferrer: ${tag}`);
+    }
+    for (const modalId of ["qr-modal", "fmt-modal", "cfg-modal", "app-modal", "alerts-modal"]) {
+        const re = new RegExp(`<dialog\\b[^>]*id="${modalId}"[^>]*aria-labelledby="([^"]+)"`);
+        const match = re.exec(distHtml);
+        assert.ok(match, `Dialog #${modalId} must declare aria-labelledby`);
+        assert.ok(distHtml.includes(`id="${match[1]}"`), `Dialog #${modalId} aria-labelledby target #${match[1]} must exist`);
+    }
+    assert.match(distHtml, /dialog:modal\{[^}]*overscroll-behavior:contain[^}]*overflow:hidden|dialog:modal\{[^}]*overflow:hidden[^}]*overscroll-behavior:contain/, "Modal scroll-chaining CSS must override DaisyUI overflow:clip");
+    // RTL alignment invariant: block headings/meta must never put dir="auto" on the block itself (it flips text-start to left in RTL)
+    for (const id of ["username", "cfg-modal-title", "app-modal-title", "app-modal-meta"]) {
+        const tagRe = new RegExp(`<[^>]+\\bid="${id}"[^>]*>`);
+        const tag = (srcHtml.match(tagRe) || [""])[0];
+        assert.ok(tag, `Missing #${id} in src/index.html`);
+        assert.doesNotMatch(tag, /\bdir="auto"/, `#${id} must not put dir="auto" directly on block element (breaks RTL alignment)`);
+    }
+
+    // 2.5 Web Push reliability checks in src/push.js
+    const pushSrc = readFileSync(resolve(ROOT, "src/push.js"), "utf8");
+    assert.match(pushSrc, /await\s+prefsQueue[\s\S]{0,160}postPush\("test"/, "sendTestAlert must wait for prefsQueue before firing test push");
+    assert.match(pushSrc, /res\.data\.lang[\s\S]{0,160}syncLang\(/, "hydrateExisting must auto-sync push language drift");
+
+    // 3. hosting/index.php hardening checks (+ php -l when PHP CLI is available)
+    const phpSrc = readFileSync(resolve(ROOT, "hosting/index.php"), "utf8");
+    assert.match(phpSrc, /CURLOPT_NOBODY\s*=>\s*true|CURLOPT_NOBODY\]\s*=\s*true/, "HEAD hang fix required");
+    assert.match(phpSrc, /CURLOPT_CONNECTTIMEOUT/, "Connect timeout required");
+    assert.match(phpSrc, /function\s+sanitizeHeaderPart\b/, "Header CRLF sanitization required");
+    assert.match(phpSrc, /function\s+hasPathPrefix\b/, "Boundary-safe prefix check required");
+    assert.match(phpSrc, /function\s+normalizeHostPort\b/, "Default port normalization in rewriteLocation required");
+    assert.match(phpSrc, /strpos\(\$location,\s*'\/\/'\)\s*===\s*0/, "Protocol-relative Location guard required");
+    assert.match(phpSrc, /is_array\(\$clientHeaders\)/, "PHP 8 getallheaders() array guard required");
+    try {
+        execFileSync("php", ["-l", resolve(ROOT, "hosting/index.php")], { stdio: "pipe" });
+    } catch (err) {
+        if (err && err.code !== "ENOENT") {
+            throw err; // Real PHP syntax error!
+        }
     }
 });

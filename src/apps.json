@@ -1,158 +1,1446 @@
 [
   {
+    "id": "happ",
     "name": "Happ",
+    "category": "proxy",
+    "recommended": true,
+    "xhttp": true,
     "urlScheme": "happ://add/{url}",
-    "os": ["Android", "iOS", "Windows", "macOS", "Linux"],
-    "link": "https://happ.su/main/download",
+    "os": [
+      "iOS",
+      "Android",
+      "Windows",
+      "macOS",
+      "Linux"
+    ],
     "downloadLinks": {
-      "Android": "https://play.google.com/store/apps/details?id=com.happproxy",
       "iOS": "https://apps.apple.com/app/happ-proxy-utility/id6504287215",
-      "macOS": "https://apps.apple.com/app/happ-proxy-utility/id6504287215",
-      "Windows": "https://happ.su/main/download",
-      "Linux": "https://happ.su/main/download"
-    }
+      "Android": "https://github.com/Happ-proxy/happ-android/releases/latest/download/Happ.apk",
+      "Windows": {
+        "x64": "https://github.com/Happ-proxy/happ-desktop/releases/latest/download/setup-Happ.x64.exe",
+        "arm64": "https://github.com/Happ-proxy/happ-desktop/releases/latest/download/setup-Happ.arm64.exe",
+        "default": "https://github.com/Happ-proxy/happ-desktop/releases/latest/download/setup-Happ.x64.exe"
+      },
+      "macOS": "https://github.com/Happ-proxy/happ-desktop/releases/latest/download/Happ.macOS.universal.dmg",
+      "Linux": {
+        "x64": "https://github.com/Happ-proxy/happ-desktop/releases/latest/download/Happ.linux.x64.deb",
+        "arm64": "https://github.com/Happ-proxy/happ-desktop/releases/latest/download/Happ.linux.arm64.deb",
+        "default": "https://github.com/Happ-proxy/happ-desktop/releases/latest/download/Happ.linux.x64.deb"
+      }
+    },
+    "variants": {
+      "Android": [
+        {
+          "label": "APK (Universal)",
+          "arch": "default",
+          "url": "https://github.com/Happ-proxy/happ-android/releases/latest/download/Happ.apk"
+        }
+      ],
+      "Windows": [
+        {
+          "label": "Installer (x64)",
+          "arch": "x64",
+          "url": "https://github.com/Happ-proxy/happ-desktop/releases/latest/download/setup-Happ.x64.exe"
+        },
+        {
+          "label": "Installer (ARM64)",
+          "arch": "arm64",
+          "url": "https://github.com/Happ-proxy/happ-desktop/releases/latest/download/setup-Happ.arm64.exe"
+        }
+      ],
+      "macOS": [
+        {
+          "label": "DMG (Universal)",
+          "arch": "default",
+          "url": "https://github.com/Happ-proxy/happ-desktop/releases/latest/download/Happ.macOS.universal.dmg"
+        },
+        {
+          "label": "App Store",
+          "kind": "store",
+          "url": "https://apps.apple.com/app/happ-proxy-utility/id6504287215"
+        }
+      ],
+      "Linux": [
+        {
+          "label": "Debian / Ubuntu (x64 .deb)",
+          "arch": "x64",
+          "url": "https://github.com/Happ-proxy/happ-desktop/releases/latest/download/Happ.linux.x64.deb"
+        },
+        {
+          "label": "Debian / Ubuntu (ARM64 .deb)",
+          "arch": "arm64",
+          "url": "https://github.com/Happ-proxy/happ-desktop/releases/latest/download/Happ.linux.arm64.deb"
+        },
+        {
+          "label": "Fedora / RHEL (x64 .rpm)",
+          "arch": "rpm",
+          "url": "https://github.com/Happ-proxy/happ-desktop/releases/latest/download/Happ.linux.x64.rpm"
+        },
+        {
+          "label": "Fedora / RHEL (ARM64 .rpm)",
+          "arch": "rpm-arm64",
+          "url": "https://github.com/Happ-proxy/happ-desktop/releases/latest/download/Happ.linux.arm64.rpm"
+        },
+        {
+          "label": "Arch Linux (x64 .pkg.tar.zst)",
+          "arch": "arch",
+          "url": "https://github.com/Happ-proxy/happ-desktop/releases/latest/download/Happ.linux.x64.pkg.tar.zst"
+        }
+      ]
+    },
+    "releaseLinks": {
+      "iOS": "https://apps.apple.com/app/happ-proxy-utility/id6504287215",
+      "Android": "https://github.com/Happ-proxy/happ-android/releases/latest"
+    },
+    "link": "https://github.com/Happ-proxy/happ-desktop/releases/latest"
   },
   {
+    "id": "hiddify",
     "name": "Hiddify",
-    "urlScheme": "hiddify://import/{url}",
-    "os": ["Android", "iOS", "Windows", "macOS", "Linux"],
-    "link": "https://github.com/hiddify/hiddify-app/releases/latest",
+    "category": "proxy",
+    "recommended": true,
+    "xhttp": true,
+    "urlScheme": "hiddify://import/{url}#{name}",
+    "os": [
+      "iOS",
+      "Android",
+      "Windows",
+      "macOS",
+      "Linux"
+    ],
     "downloadLinks": {
       "iOS": "https://apps.apple.com/app/hiddify-proxy-vpn/id6596777532",
-      "macOS": "https://apps.apple.com/app/hiddify-proxy-vpn/id6596777532"
-    }
+      "Android": {
+        "arm64": "https://github.com/hiddify/hiddify-app/releases/latest/download/Hiddify-Android-arm64.apk",
+        "armv7": "https://github.com/hiddify/hiddify-app/releases/latest/download/Hiddify-Android-arm7.apk",
+        "x86_64": "https://github.com/hiddify/hiddify-app/releases/latest/download/Hiddify-Android-x86_64.apk",
+        "default": "https://github.com/hiddify/hiddify-app/releases/latest/download/Hiddify-Android-universal.apk"
+      },
+      "Windows": "https://github.com/hiddify/hiddify-app/releases/latest/download/Hiddify-Windows-Setup-x64.exe",
+      "macOS": "https://github.com/hiddify/hiddify-app/releases/latest/download/Hiddify-MacOS.dmg",
+      "Linux": {
+        "x64": "https://github.com/hiddify/hiddify-app/releases/latest/download/Hiddify-Linux-x64.AppImage",
+        "arm64": "https://github.com/hiddify/hiddify-app/releases/latest/download/Hiddify-Linux-arm64.AppImage",
+        "default": "https://github.com/hiddify/hiddify-app/releases/latest/download/Hiddify-Linux-x64.AppImage"
+      }
+    },
+    "variants": {
+      "Android": [
+        {
+          "label": "APK (ARM64 — Modern Phones)",
+          "arch": "arm64",
+          "url": "https://github.com/hiddify/hiddify-app/releases/latest/download/Hiddify-Android-arm64.apk"
+        },
+        {
+          "label": "APK (Universal)",
+          "arch": "default",
+          "url": "https://github.com/hiddify/hiddify-app/releases/latest/download/Hiddify-Android-universal.apk"
+        },
+        {
+          "label": "APK (ARMv7 — Older Phones)",
+          "arch": "armv7",
+          "url": "https://github.com/hiddify/hiddify-app/releases/latest/download/Hiddify-Android-arm7.apk"
+        },
+        {
+          "label": "APK (x86_64)",
+          "arch": "x86_64",
+          "url": "https://github.com/hiddify/hiddify-app/releases/latest/download/Hiddify-Android-x86_64.apk"
+        },
+        {
+          "label": "Google Play",
+          "kind": "store",
+          "url": "https://play.google.com/store/apps/details?id=app.hiddify.com"
+        }
+      ],
+      "Windows": [
+        {
+          "label": "Installer (x64 .exe)",
+          "arch": "default",
+          "url": "https://github.com/hiddify/hiddify-app/releases/latest/download/Hiddify-Windows-Setup-x64.exe"
+        },
+        {
+          "label": "Portable (x64 .zip)",
+          "arch": "portable",
+          "url": "https://github.com/hiddify/hiddify-app/releases/latest/download/Hiddify-Windows-Portable-x64.zip"
+        },
+        {
+          "label": "MSIX Package (x64)",
+          "arch": "msix",
+          "url": "https://github.com/hiddify/hiddify-app/releases/latest/download/Hiddify-Windows-Setup-x64.Msix"
+        }
+      ],
+      "macOS": [
+        {
+          "label": "DMG (Universal)",
+          "arch": "default",
+          "url": "https://github.com/hiddify/hiddify-app/releases/latest/download/Hiddify-MacOS.dmg"
+        },
+        {
+          "label": "Installer (.pkg)",
+          "arch": "pkg",
+          "url": "https://github.com/hiddify/hiddify-app/releases/latest/download/Hiddify-MacOS-Installer.pkg"
+        },
+        {
+          "label": "App Store",
+          "kind": "store",
+          "url": "https://apps.apple.com/app/hiddify-proxy-vpn/id6596777532"
+        }
+      ],
+      "Linux": [
+        {
+          "label": "AppImage (x64)",
+          "arch": "x64",
+          "url": "https://github.com/hiddify/hiddify-app/releases/latest/download/Hiddify-Linux-x64.AppImage"
+        },
+        {
+          "label": "AppImage (ARM64)",
+          "arch": "arm64",
+          "url": "https://github.com/hiddify/hiddify-app/releases/latest/download/Hiddify-Linux-arm64.AppImage"
+        },
+        {
+          "label": "Debian / Ubuntu (x64 .deb)",
+          "arch": "deb",
+          "url": "https://github.com/hiddify/hiddify-app/releases/latest/download/Hiddify-Debian-x64.deb"
+        },
+        {
+          "label": "Debian / Ubuntu (ARM64 .deb)",
+          "arch": "deb-arm64",
+          "url": "https://github.com/hiddify/hiddify-app/releases/latest/download/Hiddify-Debian-arm64.deb"
+        },
+        {
+          "label": "Fedora / RHEL (x64 .rpm)",
+          "arch": "rpm",
+          "url": "https://github.com/hiddify/hiddify-app/releases/latest/download/Hiddify-rpm-x64.rpm"
+        }
+      ]
+    },
+    "link": "https://github.com/hiddify/hiddify-app/releases/latest"
   },
   {
+    "id": "v2rayng",
     "name": "v2rayNG",
+    "category": "proxy",
+    "recommended": true,
+    "xhttp": true,
     "urlScheme": "v2rayng://install-sub?url={url_enc}",
-    "os": ["Android"],
+    "os": [
+      "Android"
+    ],
+    "github": {
+      "repo": "2dust/v2rayNG",
+      "assets": {
+        "Android": {
+          "arm64": "^v2rayNG_[^-]+_arm64-v8a\\.apk$",
+          "default": "^v2rayNG_[^-]+_universal\\.apk$",
+          "armv7": "^v2rayNG_[^-]+_armeabi-v7a\\.apk$",
+          "x86_64": "^v2rayNG_[^-]+_x86_64\\.apk$"
+        }
+      }
+    },
+    "fallbackDownloads": {
+      "Android": {
+        "version": "2.3.15",
+        "url": "https://github.com/2dust/v2rayNG/releases/download/2.3.15/v2rayNG_2.3.15_universal.apk",
+        "size": 71869497,
+        "archUrls": {
+          "arm64": {
+            "name": "v2rayNG_2.3.15_arm64-v8a.apk",
+            "url": "https://github.com/2dust/v2rayNG/releases/download/2.3.15/v2rayNG_2.3.15_arm64-v8a.apk",
+            "size": 32462468
+          },
+          "default": {
+            "name": "v2rayNG_2.3.15_universal.apk",
+            "url": "https://github.com/2dust/v2rayNG/releases/download/2.3.15/v2rayNG_2.3.15_universal.apk",
+            "size": 71869497
+          },
+          "armv7": {
+            "name": "v2rayNG_2.3.15_armeabi-v7a.apk",
+            "url": "https://github.com/2dust/v2rayNG/releases/download/2.3.15/v2rayNG_2.3.15_armeabi-v7a.apk",
+            "size": 33004314
+          },
+          "x86_64": {
+            "name": "v2rayNG_2.3.15_x86_64.apk",
+            "url": "https://github.com/2dust/v2rayNG/releases/download/2.3.15/v2rayNG_2.3.15_x86_64.apk",
+            "size": 33514283
+          }
+        }
+      }
+    },
     "link": "https://github.com/2dust/v2rayNG/releases/latest"
   },
   {
-    "name": "Streisand",
-    "urlScheme": "streisand://import/{url}",
-    "os": ["iOS", "macOS"],
-    "link": "https://apps.apple.com/app/streisand/id6450534064"
-  },
-  {
-    "name": "Shadowrocket",
-    "urlScheme": "sub://{url_b64}",
-    "os": ["iOS"],
-    "link": "https://apps.apple.com/app/shadowrocket/id932747118"
-  },
-  {
-    "name": "sing-box",
-    "urlScheme": "sing-box://import-remote-profile?url={url_enc}",
-    "os": ["Android", "iOS", "Windows", "Linux"],
-    "link": "https://github.com/SagerNet/sing-box/releases/latest",
+    "id": "karing",
+    "name": "Karing",
+    "category": "proxy",
+    "recommended": true,
+    "xhttp": true,
+    "urlScheme": "karing://install-config?url={url_enc}",
+    "os": [
+      "iOS",
+      "Android",
+      "Windows",
+      "macOS",
+      "Linux"
+    ],
     "downloadLinks": {
-      "iOS": "https://apps.apple.com/app/sing-box-vt/id6673731168"
-    }
+      "iOS": "https://apps.apple.com/app/karing/id6472431552"
+    },
+    "github": {
+      "repo": "KaringX/karing",
+      "assets": {
+        "Android": {
+          "arm64": "^karing_[^_]+_android_arm64-v8a\\.apk$",
+          "default": "^karing_[^_]+_android_arm\\.apk$",
+          "armv7": "^karing_[^_]+_android_armeabi-v7a\\.apk$"
+        },
+        "Windows": {
+          "default": "^karing_[^_]+_windows_x64\\.exe$",
+          "portable": "^karing_[^_]+_windows_x64\\.zip$"
+        },
+        "macOS": {
+          "default": "^karing_[^_]+_macos_universal\\.dmg$",
+          "pkg": "^karing_[^_]+_macos_universal\\.pkg$"
+        },
+        "Linux": {
+          "default": "^karing_[^_]+_linux_amd64\\.deb$",
+          "appimage": "^karing_[^_]+_linux_amd64\\.AppImage$",
+          "rpm": "^karing_[^_]+_linux_amd64\\.rpm$"
+        }
+      }
+    },
+    "variants": {
+      "macOS": [
+        {
+          "label": "App Store",
+          "kind": "store",
+          "url": "https://apps.apple.com/app/karing/id6472431552"
+        }
+      ]
+    },
+    "fallbackDownloads": {
+      "Android": {
+        "version": "v1.2.28.3100",
+        "url": "https://github.com/KaringX/karing/releases/download/v1.2.28.3100/karing_1.2.28.3100_android_arm.apk",
+        "size": 108211178,
+        "archUrls": {
+          "arm64": {
+            "name": "karing_1.2.28.3100_android_arm64-v8a.apk",
+            "url": "https://github.com/KaringX/karing/releases/download/v1.2.28.3100/karing_1.2.28.3100_android_arm64-v8a.apk",
+            "size": 61647250
+          },
+          "default": {
+            "name": "karing_1.2.28.3100_android_arm.apk",
+            "url": "https://github.com/KaringX/karing/releases/download/v1.2.28.3100/karing_1.2.28.3100_android_arm.apk",
+            "size": 108211178
+          },
+          "armv7": {
+            "name": "karing_1.2.28.3100_android_armeabi-v7a.apk",
+            "url": "https://github.com/KaringX/karing/releases/download/v1.2.28.3100/karing_1.2.28.3100_android_armeabi-v7a.apk",
+            "size": 62081736
+          }
+        }
+      },
+      "Windows": {
+        "version": "v1.2.28.3100",
+        "url": "https://github.com/KaringX/karing/releases/download/v1.2.28.3100/karing_1.2.28.3100_windows_x64.exe",
+        "size": 52417846,
+        "archUrls": {
+          "default": {
+            "name": "karing_1.2.28.3100_windows_x64.exe",
+            "url": "https://github.com/KaringX/karing/releases/download/v1.2.28.3100/karing_1.2.28.3100_windows_x64.exe",
+            "size": 52417846
+          },
+          "portable": {
+            "name": "karing_1.2.28.3100_windows_x64.zip",
+            "url": "https://github.com/KaringX/karing/releases/download/v1.2.28.3100/karing_1.2.28.3100_windows_x64.zip",
+            "size": 75623047
+          }
+        }
+      },
+      "macOS": {
+        "version": "v1.2.28.3100",
+        "url": "https://github.com/KaringX/karing/releases/download/v1.2.28.3100/karing_1.2.28.3100_macos_universal.dmg",
+        "size": 121489913,
+        "archUrls": {
+          "default": {
+            "name": "karing_1.2.28.3100_macos_universal.dmg",
+            "url": "https://github.com/KaringX/karing/releases/download/v1.2.28.3100/karing_1.2.28.3100_macos_universal.dmg",
+            "size": 121489913
+          },
+          "pkg": {
+            "name": "karing_1.2.28.3100_macos_universal.pkg",
+            "url": "https://github.com/KaringX/karing/releases/download/v1.2.28.3100/karing_1.2.28.3100_macos_universal.pkg",
+            "size": 122280816
+          }
+        }
+      },
+      "Linux": {
+        "version": "v1.2.28.3100",
+        "url": "https://github.com/KaringX/karing/releases/download/v1.2.28.3100/karing_1.2.28.3100_linux_amd64.deb",
+        "size": 50923412,
+        "archUrls": {
+          "default": {
+            "name": "karing_1.2.28.3100_linux_amd64.deb",
+            "url": "https://github.com/KaringX/karing/releases/download/v1.2.28.3100/karing_1.2.28.3100_linux_amd64.deb",
+            "size": 50923412
+          },
+          "appimage": {
+            "name": "karing_1.2.28.3100_linux_amd64.AppImage",
+            "url": "https://github.com/KaringX/karing/releases/download/v1.2.28.3100/karing_1.2.28.3100_linux_amd64.AppImage",
+            "size": 73677304
+          },
+          "rpm": {
+            "name": "karing_1.2.28.3100_linux_amd64.rpm",
+            "url": "https://github.com/KaringX/karing/releases/download/v1.2.28.3100/karing_1.2.28.3100_linux_amd64.rpm",
+            "size": 62916993
+          }
+        }
+      }
+    },
+    "link": "https://github.com/KaringX/karing/releases/latest"
   },
   {
-    "name": "V2Box",
-    "urlScheme": "v2box://install-sub?url={url}",
-    "os": ["iOS", "macOS"],
-    "link": "https://apps.apple.com/app/v2box-v2ray-client/id6446814690"
+    "id": "flclash",
+    "name": "FlClash",
+    "category": "proxy",
+    "recommended": false,
+    "xhttp": true,
+    "urlScheme": "flclash://install-config?url={url_enc}",
+    "os": [
+      "Android",
+      "Windows",
+      "macOS",
+      "Linux"
+    ],
+    "github": {
+      "repo": "concord-net/FlClash",
+      "assets": {
+        "Android": {
+          "arm64": "^FlClash-(?!dev-)[^-]+-android-arm64\\.apk$",
+          "default": "^FlClash-(?!dev-)[^-]+-android-arm64\\.apk$",
+          "armv7": "^FlClash-(?!dev-)[^-]+-android-armv7\\.apk$",
+          "x86_64": "^FlClash-(?!dev-)[^-]+-android-amd64\\.apk$"
+        },
+        "Windows": {
+          "x64": "^FlClash-(?!dev-)[^-]+-windows-amd64-setup\\.exe$",
+          "arm64": "^FlClash-(?!dev-)[^-]+-windows-arm64-setup\\.exe$",
+          "portable": "^FlClash-(?!dev-)[^-]+-windows-amd64-portable\\.zip$",
+          "default": "^FlClash-(?!dev-)[^-]+-windows-amd64-setup\\.exe$"
+        },
+        "macOS": {
+          "arm64": "^FlClash-(?!dev-)[^-]+-macos-arm64\\.dmg$",
+          "x64": "^FlClash-(?!dev-)[^-]+-macos-amd64\\.dmg$",
+          "default": "^FlClash-(?!dev-)[^-]+-macos-arm64\\.dmg$"
+        },
+        "Linux": {
+          "x64": "^FlClash-(?!dev-)[^-]+-linux-amd64\\.deb$",
+          "arm64": "^FlClash-(?!dev-)[^-]+-linux-arm64\\.deb$",
+          "appimage": "^FlClash-(?!dev-)[^-]+-linux-amd64\\.AppImage$",
+          "rpm": "^FlClash-(?!dev-)[^-]+-linux-amd64\\.rpm$",
+          "default": "^FlClash-(?!dev-)[^-]+-linux-amd64\\.deb$"
+        }
+      }
+    },
+    "fallbackDownloads": {
+      "Android": {
+        "version": "v0.9.5",
+        "url": "https://github.com/concord-net/FlClash/releases/download/v0.9.5/FlClash-0.9.5-android-arm64.apk",
+        "size": 61099059,
+        "archUrls": {
+          "arm64": {
+            "name": "FlClash-0.9.5-android-arm64.apk",
+            "url": "https://github.com/concord-net/FlClash/releases/download/v0.9.5/FlClash-0.9.5-android-arm64.apk",
+            "size": 61099059
+          },
+          "default": {
+            "name": "FlClash-0.9.5-android-arm64.apk",
+            "url": "https://github.com/concord-net/FlClash/releases/download/v0.9.5/FlClash-0.9.5-android-arm64.apk",
+            "size": 61099059
+          },
+          "armv7": {
+            "name": "FlClash-0.9.5-android-armv7.apk",
+            "url": "https://github.com/concord-net/FlClash/releases/download/v0.9.5/FlClash-0.9.5-android-armv7.apk",
+            "size": 61180827
+          },
+          "x86_64": {
+            "name": "FlClash-0.9.5-android-amd64.apk",
+            "url": "https://github.com/concord-net/FlClash/releases/download/v0.9.5/FlClash-0.9.5-android-amd64.apk",
+            "size": 63682033
+          }
+        }
+      },
+      "Windows": {
+        "version": "v0.9.5",
+        "url": "https://github.com/concord-net/FlClash/releases/download/v0.9.5/FlClash-0.9.5-windows-amd64-setup.exe",
+        "size": 43310941,
+        "archUrls": {
+          "x64": {
+            "name": "FlClash-0.9.5-windows-amd64-setup.exe",
+            "url": "https://github.com/concord-net/FlClash/releases/download/v0.9.5/FlClash-0.9.5-windows-amd64-setup.exe",
+            "size": 43310941
+          },
+          "arm64": {
+            "name": "FlClash-0.9.5-windows-arm64-setup.exe",
+            "url": "https://github.com/concord-net/FlClash/releases/download/v0.9.5/FlClash-0.9.5-windows-arm64-setup.exe",
+            "size": 40261830
+          },
+          "portable": {
+            "name": "FlClash-0.9.5-windows-amd64-portable.zip",
+            "url": "https://github.com/concord-net/FlClash/releases/download/v0.9.5/FlClash-0.9.5-windows-amd64-portable.zip",
+            "size": 69287213
+          },
+          "default": {
+            "name": "FlClash-0.9.5-windows-amd64-setup.exe",
+            "url": "https://github.com/concord-net/FlClash/releases/download/v0.9.5/FlClash-0.9.5-windows-amd64-setup.exe",
+            "size": 43310941
+          }
+        }
+      },
+      "macOS": {
+        "version": "v0.9.5",
+        "url": "https://github.com/concord-net/FlClash/releases/download/v0.9.5/FlClash-0.9.5-macos-arm64.dmg",
+        "size": 55895604,
+        "archUrls": {
+          "arm64": {
+            "name": "FlClash-0.9.5-macos-arm64.dmg",
+            "url": "https://github.com/concord-net/FlClash/releases/download/v0.9.5/FlClash-0.9.5-macos-arm64.dmg",
+            "size": 55895604
+          },
+          "x64": {
+            "name": "FlClash-0.9.5-macos-amd64.dmg",
+            "url": "https://github.com/concord-net/FlClash/releases/download/v0.9.5/FlClash-0.9.5-macos-amd64.dmg",
+            "size": 59803256
+          },
+          "default": {
+            "name": "FlClash-0.9.5-macos-arm64.dmg",
+            "url": "https://github.com/concord-net/FlClash/releases/download/v0.9.5/FlClash-0.9.5-macos-arm64.dmg",
+            "size": 55895604
+          }
+        }
+      },
+      "Linux": {
+        "version": "v0.9.5",
+        "url": "https://github.com/concord-net/FlClash/releases/download/v0.9.5/FlClash-0.9.5-linux-amd64.deb",
+        "size": 41080148,
+        "archUrls": {
+          "x64": {
+            "name": "FlClash-0.9.5-linux-amd64.deb",
+            "url": "https://github.com/concord-net/FlClash/releases/download/v0.9.5/FlClash-0.9.5-linux-amd64.deb",
+            "size": 41080148
+          },
+          "arm64": {
+            "name": "FlClash-0.9.5-linux-arm64.deb",
+            "url": "https://github.com/concord-net/FlClash/releases/download/v0.9.5/FlClash-0.9.5-linux-arm64.deb",
+            "size": 37388940
+          },
+          "appimage": {
+            "name": "FlClash-0.9.5-linux-amd64.AppImage",
+            "url": "https://github.com/concord-net/FlClash/releases/download/v0.9.5/FlClash-0.9.5-linux-amd64.AppImage",
+            "size": 69563584
+          },
+          "rpm": {
+            "name": "FlClash-0.9.5-linux-amd64.rpm",
+            "url": "https://github.com/concord-net/FlClash/releases/download/v0.9.5/FlClash-0.9.5-linux-amd64.rpm",
+            "size": 60640603
+          },
+          "default": {
+            "name": "FlClash-0.9.5-linux-amd64.deb",
+            "url": "https://github.com/concord-net/FlClash/releases/download/v0.9.5/FlClash-0.9.5-linux-amd64.deb",
+            "size": 41080148
+          }
+        }
+      }
+    },
+    "link": "https://github.com/concord-net/FlClash/releases/latest"
   },
   {
-    "name": "FoXray",
-    "urlScheme": "foxray://import/{url}",
-    "os": ["iOS", "macOS"],
-    "link": "https://apps.apple.com/app/foxray/id6448898396"
-  },
-  {
-    "name": "NekoBox",
-    "urlScheme": "sn://subscription?url={url_enc}",
-    "os": ["Android"],
-    "link": "https://github.com/MatsuriDayo/NekoBoxForAndroid/releases/latest"
-  },
-  {
+    "id": "v2rayn",
     "name": "v2rayN",
-    "urlScheme": "v2rayn://install-sub?url={url_enc}",
-    "os": ["Windows", "Linux"],
+    "category": "proxy",
+    "recommended": true,
+    "xhttp": true,
+    "os": [
+      "Windows",
+      "macOS",
+      "Linux"
+    ],
+    "downloadLinks": {
+      "Windows": {
+        "x64": "https://github.com/2dust/v2rayN/releases/latest/download/v2rayN-windows-64.zip",
+        "arm64": "https://github.com/2dust/v2rayN/releases/latest/download/v2rayN-windows-arm64.zip",
+        "default": "https://github.com/2dust/v2rayN/releases/latest/download/v2rayN-windows-64.zip"
+      },
+      "macOS": {
+        "arm64": "https://github.com/2dust/v2rayN/releases/latest/download/v2rayN-macos-arm64.dmg",
+        "x64": "https://github.com/2dust/v2rayN/releases/latest/download/v2rayN-macos-64.dmg",
+        "default": "https://github.com/2dust/v2rayN/releases/latest/download/v2rayN-macos-arm64.dmg"
+      },
+      "Linux": {
+        "x64": "https://github.com/2dust/v2rayN/releases/latest/download/v2rayN-linux-64.deb",
+        "arm64": "https://github.com/2dust/v2rayN/releases/latest/download/v2rayN-linux-arm64.deb",
+        "default": "https://github.com/2dust/v2rayN/releases/latest/download/v2rayN-linux-64.deb"
+      }
+    },
+    "variants": {
+      "Windows": [
+        {
+          "label": "Windows x64 (Full .zip)",
+          "arch": "x64",
+          "url": "https://github.com/2dust/v2rayN/releases/latest/download/v2rayN-windows-64.zip"
+        },
+        {
+          "label": "Windows ARM64 (.zip)",
+          "arch": "arm64",
+          "url": "https://github.com/2dust/v2rayN/releases/latest/download/v2rayN-windows-arm64.zip"
+        },
+        {
+          "label": "Windows x64 (Avalonia UI .zip)",
+          "arch": "desktop",
+          "url": "https://github.com/2dust/v2rayN/releases/latest/download/v2rayN-windows-64-desktop.zip"
+        },
+        {
+          "label": "Windows x86 32-bit (.zip)",
+          "arch": "x86",
+          "url": "https://github.com/2dust/v2rayN/releases/latest/download/v2rayN-windows-86.zip"
+        }
+      ],
+      "macOS": [
+        {
+          "label": "Apple Silicon (ARM64 .dmg)",
+          "arch": "arm64",
+          "url": "https://github.com/2dust/v2rayN/releases/latest/download/v2rayN-macos-arm64.dmg"
+        },
+        {
+          "label": "Intel (x64 .dmg)",
+          "arch": "x64",
+          "url": "https://github.com/2dust/v2rayN/releases/latest/download/v2rayN-macos-64.dmg"
+        },
+        {
+          "label": "Apple Silicon (.zip)",
+          "arch": "arm64-zip",
+          "url": "https://github.com/2dust/v2rayN/releases/latest/download/v2rayN-macos-arm64.zip"
+        },
+        {
+          "label": "Intel (.zip)",
+          "arch": "x64-zip",
+          "url": "https://github.com/2dust/v2rayN/releases/latest/download/v2rayN-macos-64.zip"
+        }
+      ],
+      "Linux": [
+        {
+          "label": "Debian / Ubuntu (x64 .deb)",
+          "arch": "x64",
+          "url": "https://github.com/2dust/v2rayN/releases/latest/download/v2rayN-linux-64.deb"
+        },
+        {
+          "label": "Debian / Ubuntu (ARM64 .deb)",
+          "arch": "arm64",
+          "url": "https://github.com/2dust/v2rayN/releases/latest/download/v2rayN-linux-arm64.deb"
+        },
+        {
+          "label": "Fedora / RHEL (x64 .rpm)",
+          "arch": "rpm",
+          "url": "https://github.com/2dust/v2rayN/releases/latest/download/v2rayN-linux-rhel-64.rpm"
+        },
+        {
+          "label": "Portable (x64 .zip)",
+          "arch": "portable",
+          "url": "https://github.com/2dust/v2rayN/releases/latest/download/v2rayN-linux-64.zip"
+        }
+      ]
+    },
     "link": "https://github.com/2dust/v2rayN/releases/latest"
   },
   {
-    "name": "NekoRay",
-    "os": ["Windows", "Linux"],
-    "link": "https://github.com/MatsuriDayo/nekoray/releases/latest"
+    "id": "streisand",
+    "name": "Streisand",
+    "category": "proxy",
+    "recommended": true,
+    "xhttp": true,
+    "urlScheme": "streisand://import/{url}",
+    "os": [
+      "iOS",
+      "macOS"
+    ],
+    "downloadLinks": {
+      "iOS": "https://apps.apple.com/app/streisand/id6450534064",
+      "macOS": "https://apps.apple.com/app/streisand/id6450534064"
+    },
+    "link": "https://apps.apple.com/app/streisand/id6450534064"
   },
   {
+    "id": "v2box",
+    "name": "V2Box",
+    "category": "proxy",
+    "recommended": false,
+    "xhttp": true,
+    "urlScheme": "v2box://install-sub?url={url}",
+    "os": [
+      "iOS",
+      "macOS"
+    ],
+    "downloadLinks": {
+      "iOS": "https://apps.apple.com/app/v2box-v2ray-client/id6446814690",
+      "macOS": "https://apps.apple.com/app/v2box-v2ray-client/id6446814690"
+    },
+    "link": "https://apps.apple.com/app/v2box-v2ray-client/id6446814690"
+  },
+  {
+    "id": "shadowrocket",
+    "name": "Shadowrocket",
+    "category": "proxy",
+    "recommended": false,
+    "xhttp": true,
+    "paid": true,
+    "urlScheme": "sub://{url_b64}",
+    "os": [
+      "iOS"
+    ],
+    "downloadLinks": {
+      "iOS": "https://apps.apple.com/app/shadowrocket/id932747118"
+    },
+    "link": "https://apps.apple.com/app/shadowrocket/id932747118"
+  },
+  {
+    "id": "clash-verge-rev",
     "name": "Clash Verge Rev",
+    "category": "proxy",
+    "recommended": false,
+    "xhttp": true,
     "urlScheme": "clash-verge://install-config?url={url_enc}",
-    "os": ["Windows", "macOS", "Linux"],
+    "os": [
+      "Windows",
+      "macOS",
+      "Linux"
+    ],
+    "github": {
+      "repo": "clash-verge-rev/clash-verge-rev",
+      "assets": {
+        "Windows": {
+          "x64": "^Clash\\.Verge_[^_]+_x64-setup\\.exe$",
+          "arm64": "^Clash\\.Verge_[^_]+_arm64-setup\\.exe$",
+          "default": "^Clash\\.Verge_[^_]+_x64-setup\\.exe$"
+        },
+        "macOS": {
+          "arm64": "^Clash\\.Verge_[^_]+_aarch64\\.dmg$",
+          "x64": "^Clash\\.Verge_[^_]+_x64\\.dmg$",
+          "default": "^Clash\\.Verge_[^_]+_aarch64\\.dmg$"
+        },
+        "Linux": {
+          "x64": "^Clash\\.Verge_[^_]+_amd64\\.deb$",
+          "arm64": "^Clash\\.Verge_[^_]+_arm64\\.deb$",
+          "rpm": "^Clash\\.Verge-[^-]+-\\d+\\.x86_64\\.rpm$",
+          "default": "^Clash\\.Verge_[^_]+_amd64\\.deb$"
+        }
+      }
+    },
+    "fallbackDownloads": {
+      "Windows": {
+        "version": "v2.5.10",
+        "url": "https://github.com/clash-verge-rev/clash-verge-rev/releases/download/v2.5.10/Clash.Verge_2.5.10_x64-setup.exe",
+        "size": 60045702,
+        "archUrls": {
+          "x64": {
+            "name": "Clash.Verge_2.5.10_x64-setup.exe",
+            "url": "https://github.com/clash-verge-rev/clash-verge-rev/releases/download/v2.5.10/Clash.Verge_2.5.10_x64-setup.exe",
+            "size": 60045702
+          },
+          "arm64": {
+            "name": "Clash.Verge_2.5.10_arm64-setup.exe",
+            "url": "https://github.com/clash-verge-rev/clash-verge-rev/releases/download/v2.5.10/Clash.Verge_2.5.10_arm64-setup.exe",
+            "size": 53759493
+          },
+          "default": {
+            "name": "Clash.Verge_2.5.10_x64-setup.exe",
+            "url": "https://github.com/clash-verge-rev/clash-verge-rev/releases/download/v2.5.10/Clash.Verge_2.5.10_x64-setup.exe",
+            "size": 60045702
+          }
+        }
+      },
+      "macOS": {
+        "version": "v2.5.10",
+        "url": "https://github.com/clash-verge-rev/clash-verge-rev/releases/download/v2.5.10/Clash.Verge_2.5.10_aarch64.dmg",
+        "size": 80769307,
+        "archUrls": {
+          "arm64": {
+            "name": "Clash.Verge_2.5.10_aarch64.dmg",
+            "url": "https://github.com/clash-verge-rev/clash-verge-rev/releases/download/v2.5.10/Clash.Verge_2.5.10_aarch64.dmg",
+            "size": 80769307
+          },
+          "x64": {
+            "name": "Clash.Verge_2.5.10_x64.dmg",
+            "url": "https://github.com/clash-verge-rev/clash-verge-rev/releases/download/v2.5.10/Clash.Verge_2.5.10_x64.dmg",
+            "size": 86532364
+          },
+          "default": {
+            "name": "Clash.Verge_2.5.10_aarch64.dmg",
+            "url": "https://github.com/clash-verge-rev/clash-verge-rev/releases/download/v2.5.10/Clash.Verge_2.5.10_aarch64.dmg",
+            "size": 80769307
+          }
+        }
+      },
+      "Linux": {
+        "version": "v2.5.10",
+        "url": "https://github.com/clash-verge-rev/clash-verge-rev/releases/download/v2.5.10/Clash.Verge_2.5.10_amd64.deb",
+        "size": 103408266,
+        "archUrls": {
+          "x64": {
+            "name": "Clash.Verge_2.5.10_amd64.deb",
+            "url": "https://github.com/clash-verge-rev/clash-verge-rev/releases/download/v2.5.10/Clash.Verge_2.5.10_amd64.deb",
+            "size": 103408266
+          },
+          "arm64": {
+            "name": "Clash.Verge_2.5.10_arm64.deb",
+            "url": "https://github.com/clash-verge-rev/clash-verge-rev/releases/download/v2.5.10/Clash.Verge_2.5.10_arm64.deb",
+            "size": 99580912
+          },
+          "rpm": {
+            "name": "Clash.Verge-2.5.10-1.x86_64.rpm",
+            "url": "https://github.com/clash-verge-rev/clash-verge-rev/releases/download/v2.5.10/Clash.Verge-2.5.10-1.x86_64.rpm",
+            "size": 103401106
+          },
+          "default": {
+            "name": "Clash.Verge_2.5.10_amd64.deb",
+            "url": "https://github.com/clash-verge-rev/clash-verge-rev/releases/download/v2.5.10/Clash.Verge_2.5.10_amd64.deb",
+            "size": 103408266
+          }
+        }
+      }
+    },
     "link": "https://github.com/clash-verge-rev/clash-verge-rev/releases/latest"
   },
   {
-    "name": "ClashX",
-    "urlScheme": "clashx://install-config?url={url_enc}",
-    "os": ["macOS"],
-    "link": "https://github.com/cometkim/clashx/releases/latest"
+    "id": "clashx-meta",
+    "name": "ClashX Meta",
+    "category": "proxy",
+    "recommended": false,
+    "xhttp": true,
+    "urlScheme": "clash://install-config?url={url_enc}&name={name}",
+    "os": [
+      "macOS"
+    ],
+    "downloadLinks": {
+      "macOS": "https://github.com/MetaCubeX/ClashX.Meta/releases/latest/download/ClashX.Meta.zip"
+    },
+    "link": "https://github.com/MetaCubeX/ClashX.Meta/releases/latest"
   },
   {
+    "id": "throne",
+    "name": "Throne",
+    "category": "proxy",
+    "recommended": false,
+    "xhttp": true,
+    "os": [
+      "Windows",
+      "macOS",
+      "Linux"
+    ],
+    "github": {
+      "repo": "throneproj/Throne",
+      "assets": {
+        "Windows": {
+          "x64": "^Throne-[^-]+-windows-universal-installer\\.exe$",
+          "default": "^Throne-[^-]+-windows-universal-installer\\.exe$",
+          "portable": "^Throne-[^-]+-windows64\\.zip$",
+          "arm64": "^Throne-[^-]+-windows-arm64\\.zip$"
+        },
+        "macOS": {
+          "arm64": "^Throne-[^-]+-macos-arm64\\.zip$",
+          "x64": "^Throne-[^-]+-macos-amd64\\.zip$",
+          "default": "^Throne-[^-]+-macos-arm64\\.zip$"
+        },
+        "Linux": {
+          "x64": "^Throne-[^-]+-debian-amd64\\.deb$",
+          "arm64": "^Throne-[^-]+-debian-arm64\\.deb$",
+          "rpm": "^Throne-[^-]+-fedora-amd64\\.rpm$",
+          "portable": "^Throne-[^-]+-linux-amd64\\.zip$",
+          "default": "^Throne-[^-]+-debian-amd64\\.deb$"
+        }
+      }
+    },
+    "fallbackDownloads": {
+      "Windows": {
+        "version": "1.4.6",
+        "url": "https://github.com/throneproj/Throne/releases/download/1.4.6/Throne-1.4.6-windows-universal-installer.exe",
+        "size": 143888087,
+        "archUrls": {
+          "x64": {
+            "name": "Throne-1.4.6-windows-universal-installer.exe",
+            "url": "https://github.com/throneproj/Throne/releases/download/1.4.6/Throne-1.4.6-windows-universal-installer.exe",
+            "size": 143888087
+          },
+          "default": {
+            "name": "Throne-1.4.6-windows-universal-installer.exe",
+            "url": "https://github.com/throneproj/Throne/releases/download/1.4.6/Throne-1.4.6-windows-universal-installer.exe",
+            "size": 143888087
+          },
+          "portable": {
+            "name": "Throne-1.4.6-windows64.zip",
+            "url": "https://github.com/throneproj/Throne/releases/download/1.4.6/Throne-1.4.6-windows64.zip",
+            "size": 55495810
+          },
+          "arm64": {
+            "name": "Throne-1.4.6-windows-arm64.zip",
+            "url": "https://github.com/throneproj/Throne/releases/download/1.4.6/Throne-1.4.6-windows-arm64.zip",
+            "size": 50298613
+          }
+        }
+      },
+      "macOS": {
+        "version": "1.4.6",
+        "url": "https://github.com/throneproj/Throne/releases/download/1.4.6/Throne-1.4.6-macos-arm64.zip",
+        "size": 53700334,
+        "archUrls": {
+          "arm64": {
+            "name": "Throne-1.4.6-macos-arm64.zip",
+            "url": "https://github.com/throneproj/Throne/releases/download/1.4.6/Throne-1.4.6-macos-arm64.zip",
+            "size": 53700334
+          },
+          "x64": {
+            "name": "Throne-1.4.6-macos-amd64.zip",
+            "url": "https://github.com/throneproj/Throne/releases/download/1.4.6/Throne-1.4.6-macos-amd64.zip",
+            "size": 59932695
+          },
+          "default": {
+            "name": "Throne-1.4.6-macos-arm64.zip",
+            "url": "https://github.com/throneproj/Throne/releases/download/1.4.6/Throne-1.4.6-macos-arm64.zip",
+            "size": 53700334
+          }
+        }
+      },
+      "Linux": {
+        "version": "1.4.6",
+        "url": "https://github.com/throneproj/Throne/releases/download/1.4.6/Throne-1.4.6-debian-amd64.deb",
+        "size": 53162744,
+        "archUrls": {
+          "x64": {
+            "name": "Throne-1.4.6-debian-amd64.deb",
+            "url": "https://github.com/throneproj/Throne/releases/download/1.4.6/Throne-1.4.6-debian-amd64.deb",
+            "size": 53162744
+          },
+          "arm64": {
+            "name": "Throne-1.4.6-debian-arm64.deb",
+            "url": "https://github.com/throneproj/Throne/releases/download/1.4.6/Throne-1.4.6-debian-arm64.deb",
+            "size": 47650244
+          },
+          "rpm": {
+            "name": "Throne-1.4.6-fedora-amd64.rpm",
+            "url": "https://github.com/throneproj/Throne/releases/download/1.4.6/Throne-1.4.6-fedora-amd64.rpm",
+            "size": 56778651
+          },
+          "portable": {
+            "name": "Throne-1.4.6-linux-amd64.zip",
+            "url": "https://github.com/throneproj/Throne/releases/download/1.4.6/Throne-1.4.6-linux-amd64.zip",
+            "size": 71533545
+          },
+          "default": {
+            "name": "Throne-1.4.6-debian-amd64.deb",
+            "url": "https://github.com/throneproj/Throne/releases/download/1.4.6/Throne-1.4.6-debian-amd64.deb",
+            "size": 53162744
+          }
+        }
+      }
+    },
+    "link": "https://github.com/throneproj/Throne/releases/latest"
+  },
+  {
+    "id": "nekobox",
+    "name": "NekoBox",
+    "category": "proxy",
+    "recommended": false,
+    "xhttp": true,
+    "urlScheme": "sn://subscription?url={url_enc}",
+    "os": [
+      "Android"
+    ],
+    "github": {
+      "repo": "MatsuriDayo/NekoBoxForAndroid",
+      "assets": {
+        "Android": {
+          "arm64": "^NekoBox-[^-]+-arm64-v8a\\.apk$",
+          "default": "^NekoBox-[^-]+-arm64-v8a\\.apk$",
+          "armv7": "^NekoBox-[^-]+-armeabi-v7a\\.apk$",
+          "x86_64": "^NekoBox-[^-]+-x86_64\\.apk$"
+        }
+      }
+    },
+    "fallbackDownloads": {
+      "Android": {
+        "version": "1.4.2",
+        "url": "https://github.com/MatsuriDayo/NekoBoxForAndroid/releases/download/1.4.2/NekoBox-1.4.2-arm64-v8a.apk",
+        "size": 15252519,
+        "archUrls": {
+          "arm64": {
+            "name": "NekoBox-1.4.2-arm64-v8a.apk",
+            "url": "https://github.com/MatsuriDayo/NekoBoxForAndroid/releases/download/1.4.2/NekoBox-1.4.2-arm64-v8a.apk",
+            "size": 15252519
+          },
+          "default": {
+            "name": "NekoBox-1.4.2-arm64-v8a.apk",
+            "url": "https://github.com/MatsuriDayo/NekoBoxForAndroid/releases/download/1.4.2/NekoBox-1.4.2-arm64-v8a.apk",
+            "size": 15252519
+          },
+          "armv7": {
+            "name": "NekoBox-1.4.2-armeabi-v7a.apk",
+            "url": "https://github.com/MatsuriDayo/NekoBoxForAndroid/releases/download/1.4.2/NekoBox-1.4.2-armeabi-v7a.apk",
+            "size": 15509280
+          },
+          "x86_64": {
+            "name": "NekoBox-1.4.2-x86_64.apk",
+            "url": "https://github.com/MatsuriDayo/NekoBoxForAndroid/releases/download/1.4.2/NekoBox-1.4.2-x86_64.apk",
+            "size": 15934699
+          }
+        }
+      }
+    },
+    "link": "https://github.com/MatsuriDayo/NekoBoxForAndroid/releases/latest"
+  },
+  {
+    "id": "sing-box",
+    "name": "sing-box",
+    "category": "proxy",
+    "recommended": false,
+    "xhttp": false,
+    "urlScheme": "sing-box://import-remote-profile?url={url_enc}",
+    "os": [
+      "iOS",
+      "Android",
+      "Windows",
+      "macOS",
+      "Linux"
+    ],
+    "downloadLinks": {
+      "iOS": "https://apps.apple.com/app/sing-box-mt/id6785326793"
+    },
+    "github": {
+      "repo": "SagerNet/sing-box",
+      "assets": {
+        "Android": {
+          "arm64": "^SFA-[^-]+-arm64-v8a\\.apk$",
+          "default": "^SFA-[^-]+-universal\\.apk$",
+          "armv7": "^SFA-[^-]+-armeabi-v7a\\.apk$",
+          "x86_64": "^SFA-[^-]+-x86_64\\.apk$"
+        },
+        "Windows": {
+          "x64": "^SFW-[^-]+-x64\\.exe$",
+          "arm64": "^SFW-[^-]+-arm64\\.exe$",
+          "default": "^SFW-[^-]+-x64\\.exe$"
+        },
+        "macOS": {
+          "arm64": "^SFM-[^-]+-Apple\\.pkg$",
+          "x64": "^SFM-[^-]+-Intel\\.pkg$",
+          "default": "^SFM-[^-]+-Universal\\.pkg$"
+        },
+        "Linux": {
+          "x64": "^SFL-[^-]+-amd64\\.deb$",
+          "arm64": "^SFL-[^-]+-arm64\\.deb$",
+          "rpm": "^SFL-[^-]+-x86_64\\.rpm$",
+          "default": "^SFL-[^-]+-amd64\\.deb$"
+        }
+      }
+    },
+    "fallbackDownloads": {
+      "Android": {
+        "version": "v1.14.9",
+        "url": "https://github.com/SagerNet/sing-box/releases/download/v1.14.9/SFA-1.14.9-universal.apk",
+        "size": 128839384,
+        "archUrls": {
+          "arm64": {
+            "name": "SFA-1.14.9-arm64-v8a.apk",
+            "url": "https://github.com/SagerNet/sing-box/releases/download/v1.14.9/SFA-1.14.9-arm64-v8a.apk",
+            "size": 37062855
+          },
+          "default": {
+            "name": "SFA-1.14.9-universal.apk",
+            "url": "https://github.com/SagerNet/sing-box/releases/download/v1.14.9/SFA-1.14.9-universal.apk",
+            "size": 128839384
+          },
+          "armv7": {
+            "name": "SFA-1.14.9-armeabi-v7a.apk",
+            "url": "https://github.com/SagerNet/sing-box/releases/download/v1.14.9/SFA-1.14.9-armeabi-v7a.apk",
+            "size": 36918809
+          },
+          "x86_64": {
+            "name": "SFA-1.14.9-x86_64.apk",
+            "url": "https://github.com/SagerNet/sing-box/releases/download/v1.14.9/SFA-1.14.9-x86_64.apk",
+            "size": 38995378
+          }
+        }
+      },
+      "Windows": {
+        "version": "v1.14.9",
+        "url": "https://github.com/SagerNet/sing-box/releases/download/v1.14.9/SFW-1.14.9-x64.exe",
+        "size": 115598856,
+        "archUrls": {
+          "x64": {
+            "name": "SFW-1.14.9-x64.exe",
+            "url": "https://github.com/SagerNet/sing-box/releases/download/v1.14.9/SFW-1.14.9-x64.exe",
+            "size": 115598856
+          },
+          "arm64": {
+            "name": "SFW-1.14.9-arm64.exe",
+            "url": "https://github.com/SagerNet/sing-box/releases/download/v1.14.9/SFW-1.14.9-arm64.exe",
+            "size": 118658272
+          },
+          "default": {
+            "name": "SFW-1.14.9-x64.exe",
+            "url": "https://github.com/SagerNet/sing-box/releases/download/v1.14.9/SFW-1.14.9-x64.exe",
+            "size": 115598856
+          }
+        }
+      },
+      "macOS": {
+        "version": "v1.14.9",
+        "url": "https://github.com/SagerNet/sing-box/releases/download/v1.14.9/SFM-1.14.9-Universal.pkg",
+        "size": 104664074,
+        "archUrls": {
+          "arm64": {
+            "name": "SFM-1.14.9-Apple.pkg",
+            "url": "https://github.com/SagerNet/sing-box/releases/download/v1.14.9/SFM-1.14.9-Apple.pkg",
+            "size": 48719854
+          },
+          "x64": {
+            "name": "SFM-1.14.9-Intel.pkg",
+            "url": "https://github.com/SagerNet/sing-box/releases/download/v1.14.9/SFM-1.14.9-Intel.pkg",
+            "size": 57309773
+          },
+          "default": {
+            "name": "SFM-1.14.9-Universal.pkg",
+            "url": "https://github.com/SagerNet/sing-box/releases/download/v1.14.9/SFM-1.14.9-Universal.pkg",
+            "size": 104664074
+          }
+        }
+      },
+      "Linux": {
+        "version": "v1.14.9",
+        "url": "https://github.com/SagerNet/sing-box/releases/download/v1.14.9/SFL-1.14.9-amd64.deb",
+        "size": 113092094,
+        "archUrls": {
+          "x64": {
+            "name": "SFL-1.14.9-amd64.deb",
+            "url": "https://github.com/SagerNet/sing-box/releases/download/v1.14.9/SFL-1.14.9-amd64.deb",
+            "size": 113092094
+          },
+          "arm64": {
+            "name": "SFL-1.14.9-arm64.deb",
+            "url": "https://github.com/SagerNet/sing-box/releases/download/v1.14.9/SFL-1.14.9-arm64.deb",
+            "size": 104658490
+          },
+          "rpm": {
+            "name": "SFL-1.14.9-x86_64.rpm",
+            "url": "https://github.com/SagerNet/sing-box/releases/download/v1.14.9/SFL-1.14.9-x86_64.rpm",
+            "size": 113064345
+          },
+          "default": {
+            "name": "SFL-1.14.9-amd64.deb",
+            "url": "https://github.com/SagerNet/sing-box/releases/download/v1.14.9/SFL-1.14.9-amd64.deb",
+            "size": 113092094
+          }
+        }
+      }
+    },
+    "link": "https://github.com/SagerNet/sing-box/releases/latest"
+  },
+  {
+    "id": "openvpn-connect",
     "name": "OpenVPN Connect",
-    "os": ["Android", "iOS", "Windows", "macOS", "Linux"],
-    "link": "https://openvpn.net/client/",
+    "category": "vpn",
+    "vpnProtocols": [
+      "ovpn"
+    ],
+    "os": [
+      "iOS",
+      "Android",
+      "Windows",
+      "macOS",
+      "Linux"
+    ],
     "downloadLinks": {
-      "Android": "https://play.google.com/store/apps/details?id=net.openvpn.openvpn",
       "iOS": "https://apps.apple.com/app/openvpn-connect-openvpn-app/id590379981",
-      "Windows": "https://openvpn.net/client-connect-vpn-for-windows/",
-      "macOS": "https://openvpn.net/client-connect-vpn-for-mac-os/",
+      "Android": "https://play.google.com/store/apps/details?id=net.openvpn.openvpn",
+      "Windows": "https://openvpn.net/downloads/openvpn-connect-v3-windows.msi",
+      "macOS": "https://openvpn.net/downloads/openvpn-connect-v3-macos.dmg",
       "Linux": "https://openvpn.net/openvpn-client-for-linux/"
-    }
+    },
+    "link": "https://openvpn.net/client/"
   },
   {
+    "id": "openvpn-gui",
     "name": "OpenVPN GUI",
-    "os": ["Windows"],
-    "link": "https://openvpn.net/community/",
+    "category": "vpn",
+    "vpnProtocols": [
+      "ovpn"
+    ],
+    "os": [
+      "Windows"
+    ],
     "downloadLinks": {
-      "Windows": "https://openvpn.net/community-downloads/"
-    }
+      "Windows": {
+        "x64": "https://swupdate.openvpn.org/community/releases/OpenVPN-2.7.10-I001-amd64.msi",
+        "arm64": "https://swupdate.openvpn.org/community/releases/OpenVPN-2.7.10-I001-arm64.msi",
+        "default": "https://swupdate.openvpn.org/community/releases/OpenVPN-2.7.10-I001-amd64.msi"
+      }
+    },
+    "variants": {
+      "Windows": [
+        {
+          "label": "Installer (x64 .msi)",
+          "arch": "x64",
+          "url": "https://swupdate.openvpn.org/community/releases/OpenVPN-2.7.10-I001-amd64.msi"
+        },
+        {
+          "label": "Installer (ARM64 .msi)",
+          "arch": "arm64",
+          "url": "https://swupdate.openvpn.org/community/releases/OpenVPN-2.7.10-I001-arm64.msi"
+        }
+      ]
+    },
+    "link": "https://openvpn.net/community/"
   },
   {
+    "id": "wireguard",
     "name": "WireGuard",
-    "os": ["Android", "iOS", "Windows", "macOS", "Linux"],
-    "link": "https://www.wireguard.com/install/",
+    "category": "vpn",
+    "vpnProtocols": [
+      "wg"
+    ],
+    "os": [
+      "iOS",
+      "Android",
+      "Windows",
+      "macOS",
+      "Linux"
+    ],
     "downloadLinks": {
+      "iOS": "https://apps.apple.com/app/wireguard/id1441195209",
       "Android": "https://play.google.com/store/apps/details?id=com.wireguard.android",
-      "iOS": "https://apps.apple.com/app/wireguard/id1451685025",
-      "macOS": "https://apps.apple.com/app/wireguard/id1451685025",
       "Windows": "https://download.wireguard.com/windows-client/wireguard-installer.exe",
+      "macOS": "https://apps.apple.com/app/wireguard/id1451685025",
       "Linux": "https://www.wireguard.com/install/"
-    }
+    },
+    "link": "https://www.wireguard.com/install/"
   },
   {
-    "name": "Cisco Secure Client",
-    "os": ["Android", "iOS", "Windows", "macOS", "Linux"],
-    "link": "https://www.cisco.com/c/en/us/products/security/anyconnect-secure-mobility-client/index.html",
-    "downloadLinks": {
-      "Android": "https://play.google.com/store/apps/details?id=com.cisco.anyconnect.vpn.android.avf",
-      "iOS": "https://apps.apple.com/app/cisco-secure-client/id1585031101",
-      "macOS": "https://apps.apple.com/app/cisco-secure-client/id1585031101",
-      "Windows": "https://www.cisco.com/c/en/us/products/security/anyconnect-secure-mobility-client/index.html",
-      "Linux": "https://www.cisco.com/c/en/us/products/security/anyconnect-secure-mobility-client/index.html"
-    }
-  },
-  {
+    "id": "amneziavpn",
     "name": "AmneziaVPN",
-    "os": ["Android", "iOS", "Windows", "macOS", "Linux"],
-    "link": "https://amnezia.org/",
+    "category": "vpn",
+    "vpnProtocols": [
+      "awg"
+    ],
+    "os": [
+      "iOS",
+      "Android",
+      "Windows",
+      "macOS",
+      "Linux"
+    ],
     "downloadLinks": {
-      "Android": "https://play.google.com/store/apps/details?id=org.amnezia.vpn",
-      "iOS": "https://apps.apple.com/app/amneziavpn/id1600529902",
-      "macOS": "https://apps.apple.com/app/amneziavpn/id1600529902",
-      "Windows": "https://github.com/amnezia-vpn/amnezia-client/releases/latest",
-      "Linux": "https://github.com/amnezia-vpn/amnezia-client/releases/latest"
-    }
+      "iOS": "https://apps.apple.com/app/amneziavpn/id1600529900"
+    },
+    "github": {
+      "repo": "amnezia-vpn/amnezia-client",
+      "assets": {
+        "Android": {
+          "arm64": "^AmneziaVPN_[^_]+_android11\\+_arm64-v8a\\.apk$",
+          "default": "^AmneziaVPN_[^_]+_android11\\+_arm64-v8a\\.apk$",
+          "armv7": "^AmneziaVPN_[^_]+_android11\\+_armeabi-v7a\\.apk$",
+          "x86_64": "^AmneziaVPN_[^_]+_android11\\+_x86_64\\.apk$"
+        },
+        "Windows": {
+          "default": "^AmneziaVPN_[^_]+_windows_x64\\.exe$"
+        },
+        "macOS": {
+          "default": "^AmneziaVPN_[^_]+_macos_x64\\.pkg$"
+        },
+        "Linux": {
+          "default": "^AmneziaVPN_[^_]+_linux_x64\\.run$"
+        }
+      }
+    },
+    "variants": {
+      "Android": [
+        {
+          "label": "Google Play",
+          "kind": "store",
+          "url": "https://play.google.com/store/apps/details?id=org.amnezia.vpn"
+        }
+      ],
+      "macOS": [
+        {
+          "label": "App Store",
+          "kind": "store",
+          "url": "https://apps.apple.com/app/amneziavpn/id1600529900"
+        }
+      ]
+    },
+    "fallbackDownloads": {
+      "Android": {
+        "version": "5.1.1.10",
+        "url": "https://github.com/amnezia-vpn/amnezia-client/releases/download/5.1.1.10/AmneziaVPN_5.1.1.10_android11%2B_arm64-v8a.apk",
+        "size": 77619170,
+        "archUrls": {
+          "arm64": {
+            "name": "AmneziaVPN_5.1.1.10_android11+_arm64-v8a.apk",
+            "url": "https://github.com/amnezia-vpn/amnezia-client/releases/download/5.1.1.10/AmneziaVPN_5.1.1.10_android11%2B_arm64-v8a.apk",
+            "size": 77619170
+          },
+          "default": {
+            "name": "AmneziaVPN_5.1.1.10_android11+_arm64-v8a.apk",
+            "url": "https://github.com/amnezia-vpn/amnezia-client/releases/download/5.1.1.10/AmneziaVPN_5.1.1.10_android11%2B_arm64-v8a.apk",
+            "size": 77619170
+          },
+          "armv7": {
+            "name": "AmneziaVPN_5.1.1.10_android11+_armeabi-v7a.apk",
+            "url": "https://github.com/amnezia-vpn/amnezia-client/releases/download/5.1.1.10/AmneziaVPN_5.1.1.10_android11%2B_armeabi-v7a.apk",
+            "size": 73781650
+          },
+          "x86_64": {
+            "name": "AmneziaVPN_5.1.1.10_android11+_x86_64.apk",
+            "url": "https://github.com/amnezia-vpn/amnezia-client/releases/download/5.1.1.10/AmneziaVPN_5.1.1.10_android11%2B_x86_64.apk",
+            "size": 80927948
+          }
+        }
+      },
+      "Windows": {
+        "version": "5.1.1.10",
+        "url": "https://github.com/amnezia-vpn/amnezia-client/releases/download/5.1.1.10/AmneziaVPN_5.1.1.10_windows_x64.exe",
+        "size": 116049160,
+        "archUrls": {
+          "default": {
+            "name": "AmneziaVPN_5.1.1.10_windows_x64.exe",
+            "url": "https://github.com/amnezia-vpn/amnezia-client/releases/download/5.1.1.10/AmneziaVPN_5.1.1.10_windows_x64.exe",
+            "size": 116049160
+          }
+        }
+      },
+      "macOS": {
+        "version": "5.1.1.10",
+        "url": "https://github.com/amnezia-vpn/amnezia-client/releases/download/5.1.1.10/AmneziaVPN_5.1.1.10_macos_x64.pkg",
+        "size": 116501830,
+        "archUrls": {
+          "default": {
+            "name": "AmneziaVPN_5.1.1.10_macos_x64.pkg",
+            "url": "https://github.com/amnezia-vpn/amnezia-client/releases/download/5.1.1.10/AmneziaVPN_5.1.1.10_macos_x64.pkg",
+            "size": 116501830
+          }
+        }
+      },
+      "Linux": {
+        "version": "5.1.1.10",
+        "url": "https://github.com/amnezia-vpn/amnezia-client/releases/download/5.1.1.10/AmneziaVPN_5.1.1.10_linux_x64.run",
+        "size": 98397611,
+        "archUrls": {
+          "default": {
+            "name": "AmneziaVPN_5.1.1.10_linux_x64.run",
+            "url": "https://github.com/amnezia-vpn/amnezia-client/releases/download/5.1.1.10/AmneziaVPN_5.1.1.10_linux_x64.run",
+            "size": 98397611
+          }
+        }
+      }
+    },
+    "link": "https://github.com/amnezia-vpn/amnezia-client/releases/latest"
   },
   {
-    "name": "NetMod",
-    "os": ["Windows", "Android"],
-    "link": "https://sourceforge.net/projects/netmodhttp/",
+    "id": "amneziawg",
+    "name": "AmneziaWG",
+    "category": "vpn",
+    "vpnProtocols": [
+      "awg"
+    ],
+    "os": [
+      "iOS",
+      "Android",
+      "Windows",
+      "macOS"
+    ],
     "downloadLinks": {
-      "Windows": "https://sourceforge.net/projects/netmodhttp/",
-      "Android": "https://play.google.com/store/apps/details?id=com.netmod.syna"
-    }
+      "iOS": "https://apps.apple.com/app/amneziawg/id6478942365",
+      "macOS": "https://apps.apple.com/app/amneziawg/id6478942365"
+    },
+    "github": {
+      "repos": {
+        "Android": "amnezia-vpn/amneziawg-android",
+        "Windows": "amnezia-vpn/amneziawg-windows-client"
+      },
+      "assets": {
+        "Android": {
+          "default": "^AmneziaWG-[^/]+\\.apk$"
+        },
+        "Windows": {
+          "x64": "^amneziawg-amd64-[^/]+\\.msi$",
+          "arm64": "^amneziawg-arm64-[^/]+\\.msi$",
+          "x86": "^amneziawg-x86-[^/]+\\.msi$",
+          "default": "^amneziawg-amd64-[^/]+\\.msi$"
+        }
+      }
+    },
+    "variants": {
+      "Android": [
+        {
+          "label": "Google Play",
+          "kind": "store",
+          "url": "https://play.google.com/store/apps/details?id=org.amnezia.awg"
+        }
+      ]
+    },
+    "fallbackDownloads": {
+      "Android": {
+        "version": "v3.1.20260814",
+        "url": "https://github.com/amnezia-vpn/amneziawg-android/releases/download/v3.1.20260814/AmneziaWG-3.1.202060814.apk",
+        "size": 17839913,
+        "archUrls": {
+          "default": {
+            "name": "AmneziaWG-3.1.202060814.apk",
+            "url": "https://github.com/amnezia-vpn/amneziawg-android/releases/download/v3.1.20260814/AmneziaWG-3.1.202060814.apk",
+            "size": 17839913
+          }
+        }
+      },
+      "Windows": {
+        "version": "3.1.0",
+        "url": "https://github.com/amnezia-vpn/amneziawg-windows-client/releases/download/3.1.0/amneziawg-amd64-3.1.0.msi",
+        "size": 3641344,
+        "archUrls": {
+          "x64": {
+            "name": "amneziawg-amd64-3.1.0.msi",
+            "url": "https://github.com/amnezia-vpn/amneziawg-windows-client/releases/download/3.1.0/amneziawg-amd64-3.1.0.msi",
+            "size": 3641344
+          },
+          "arm64": {
+            "name": "amneziawg-arm64-3.1.0.msi",
+            "url": "https://github.com/amnezia-vpn/amneziawg-windows-client/releases/download/3.1.0/amneziawg-arm64-3.1.0.msi",
+            "size": 3330048
+          },
+          "x86": {
+            "name": "amneziawg-x86-3.1.0.msi",
+            "url": "https://github.com/amnezia-vpn/amneziawg-windows-client/releases/download/3.1.0/amneziawg-x86-3.1.0.msi",
+            "size": 3522560
+          },
+          "default": {
+            "name": "amneziawg-amd64-3.1.0.msi",
+            "url": "https://github.com/amnezia-vpn/amneziawg-windows-client/releases/download/3.1.0/amneziawg-amd64-3.1.0.msi",
+            "size": 3641344
+          }
+        }
+      }
+    },
+    "link": "https://github.com/amnezia-vpn/amneziawg-android/releases/latest"
+  },
+  {
+    "id": "cisco-secure-client",
+    "name": "Cisco Secure Client",
+    "category": "vpn",
+    "vpnProtocols": [
+      "anyconnect"
+    ],
+    "os": [
+      "iOS",
+      "Android"
+    ],
+    "downloadLinks": {
+      "iOS": "https://apps.apple.com/app/cisco-secure-client/id1135064690",
+      "Android": "https://play.google.com/store/apps/details?id=com.cisco.anyconnect.vpn.android.avf"
+    },
+    "link": "https://apps.apple.com/app/cisco-secure-client/id1135064690"
   }
 ]

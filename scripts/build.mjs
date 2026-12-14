@@ -141,9 +141,13 @@ function guard(html) {
 }
 
 if (GUARD_ONLY) {
-    const out = r("dist/index.html");
+    const gIdx = process.argv.indexOf("--guard-only");
+    const customTarget = gIdx >= 0 && process.argv[gIdx + 1] && !process.argv[gIdx + 1].startsWith("-")
+        ? process.argv[gIdx + 1]
+        : null;
+    const out = customTarget ? resolve(process.cwd(), customTarget) : r("dist/index.html");
     if (!existsSync(out)) {
-        console.error("[guard-only] dist/index.html not found — run `npm run build` first.");
+        console.error(`[guard-only] ${out} not found — run \`npm run build\` first.`);
         process.exit(1);
     }
     try {
@@ -285,9 +289,101 @@ if (/[{}<]/.test(appB64) || /[{}<]/.test(qrB64)) {
     throw new Error("base64 payload contained a brace/angle bracket — impossible?");
 }
 
+/**
+ * Validate src/apps.json schema, URLs, protocols, and GitHub regex patterns at build time
+ * so malformed entries or unsafe links can never reach dist/index.html.
+ */
+function validateAppsCatalogue(raw) {
+    let list;
+    try {
+        list = JSON.parse(raw);
+    } catch (err) {
+        throw new Error(`apps.json is not valid JSON: ${err.message}`);
+    }
+    if (!Array.isArray(list) || !list.length) {
+        throw new Error("apps.json must be a non-empty JSON array.");
+    }
+    const assertHttpUrl = (u, ctx) => {
+        if (typeof u !== "string" || !/^https?:\/\//i.test(u.trim()) || /[\u0000-\u001f\u007f]/.test(u)) {
+            throw new Error(`apps.json invalid URL at ${ctx}: ${JSON.stringify(u)}`);
+        }
+    };
+    const assertRepo = (repo, ctx) => {
+        if (typeof repo !== "string" || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo)) {
+            throw new Error(`apps.json invalid GitHub repo at ${ctx}: ${JSON.stringify(repo)}`);
+        }
+    };
+    for (let i = 0; i < list.length; i++) {
+        const app = list[i];
+        const tag = (app && app.name) || `#${i}`;
+        if (!app || typeof app !== "object" || typeof app.name !== "string" || !app.name.trim()) {
+            throw new Error(`apps.json entry #${i} is missing a non-empty "name".`);
+        }
+        if (!Array.isArray(app.os) || !app.os.length) {
+            throw new Error(`apps.json entry "${tag}" must declare at least one OS.`);
+        }
+        if (app.urlScheme != null) {
+            if (typeof app.urlScheme !== "string" || /^\s*(?:javascript|data|vbscript):/i.test(app.urlScheme)) {
+                throw new Error(`apps.json entry "${tag}" has an unsafe urlScheme.`);
+            }
+        }
+        if (app.link != null) assertHttpUrl(app.link, `${tag}.link`);
+        if (app.releaseLinks && typeof app.releaseLinks === "object") {
+            for (const [os, u] of Object.entries(app.releaseLinks)) assertHttpUrl(u, `${tag}.releaseLinks.${os}`);
+        }
+        if (app.downloadLinks && typeof app.downloadLinks === "object") {
+            for (const [os, entry] of Object.entries(app.downloadLinks)) {
+                if (typeof entry === "string") assertHttpUrl(entry, `${tag}.downloadLinks.${os}`);
+                else if (entry && typeof entry === "object") {
+                    for (const [arch, u] of Object.entries(entry)) assertHttpUrl(u, `${tag}.downloadLinks.${os}.${arch}`);
+                } else {
+                    throw new Error(`apps.json invalid downloadLinks entry at ${tag}.${os}`);
+                }
+            }
+        }
+        if (app.variants && typeof app.variants === "object") {
+            for (const [os, items] of Object.entries(app.variants)) {
+                if (!Array.isArray(items)) throw new Error(`apps.json variants.${os} must be an array for "${tag}".`);
+                items.forEach((v, idx) => {
+                    if (!v || typeof v !== "object") throw new Error(`apps.json invalid variant at ${tag}.${os}[${idx}]`);
+                    assertHttpUrl(v.url, `${tag}.variants.${os}[${idx}].url`);
+                });
+            }
+        }
+        if (app.github && typeof app.github === "object") {
+            if (app.github.repo) assertRepo(app.github.repo, `${tag}.github.repo`);
+            if (app.github.repos && typeof app.github.repos === "object") {
+                for (const [os, repo] of Object.entries(app.github.repos)) assertRepo(repo, `${tag}.github.repos.${os}`);
+            }
+            if (app.github.assets && typeof app.github.assets === "object") {
+                for (const [os, pats] of Object.entries(app.github.assets)) {
+                    for (const [arch, pat] of Object.entries(pats || {})) {
+                        try { new RegExp(pat); }
+                        catch (err) { throw new Error(`apps.json invalid regex at ${tag}.github.assets.${os}.${arch}: ${err.message}`); }
+                    }
+                }
+            }
+        }
+        if (app.fallbackDownloads && typeof app.fallbackDownloads === "object") {
+            for (const [os, fb] of Object.entries(app.fallbackDownloads)) {
+                if (!fb || typeof fb !== "object") continue;
+                if (fb.url) assertHttpUrl(fb.url, `${tag}.fallbackDownloads.${os}.url`);
+                if (fb.archUrls && typeof fb.archUrls === "object") {
+                    for (const [arch, info] of Object.entries(fb.archUrls)) {
+                        const u = typeof info === "string" ? info : (info && info.url);
+                        assertHttpUrl(u, `${tag}.fallbackDownloads.${os}.archUrls.${arch}`);
+                    }
+                }
+            }
+        }
+    }
+    return list;
+}
+
 // The apps list stays a plain JSON literal so self-hosters can edit the
 // catalogue directly in dist/index.html without a rebuild.
-const appsLiteral = apps.trim();
+const parsedApps = validateAppsCatalogue(apps);
+const appsLiteral = JSON.stringify(parsedApps).replace(/<\//g, "<\\/");
 if (/\{\{|\{%|\{#/.test(appsLiteral)) {
     throw new Error("apps.json contains a template-directive sequence — refusing to inline it.");
 }

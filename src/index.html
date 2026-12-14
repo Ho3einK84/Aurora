@@ -6,6 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="color-scheme" content="dark light" />
     <meta name="robots" content="noindex, nofollow" />
+    <meta name="referrer" content="no-referrer" />
     <meta name="theme-color" content="#101010" />
     <title>Rebecca</title>
 
@@ -233,7 +234,7 @@
                 </button>
 
                 <!-- Top support button -->
-                <a id="top-support-btn" hidden target="_blank" rel="noopener"
+                <a id="top-support-btn" hidden target="_blank" rel="noopener noreferrer"
                     class="btn btn-sm btn-ghost glass h-9 gap-1.5 rounded-[10px] px-2.5 font-medium"
                     data-i18n-title="support" data-i18n-label="support">
                     <i class="ph ph-lifebuoy text-lg"></i>
@@ -242,7 +243,7 @@
 
                 <!-- Language switcher popover -->
                 <div id="lang-menu" class="relative">
-                    <button id="lang-toggle" class="btn btn-sm btn-ghost glass h-9 gap-1.5 rounded-[10px] px-2.5 font-medium"
+                    <button id="lang-toggle" type="button" class="btn btn-sm btn-ghost glass h-9 gap-1.5 rounded-[10px] px-2.5 font-medium"
                         aria-haspopup="menu" aria-expanded="false" aria-controls="lang-list" data-i18n-label="switch_lang">
                         <i class="ph ph-globe text-lg opacity-75"></i>
                         <span id="lang-label">EN</span>
@@ -254,7 +255,7 @@
 
                 <!-- Theme switcher popover -->
                 <div id="theme-menu" class="relative">
-                    <button id="theme-toggle" class="btn btn-sm btn-ghost glass h-9 w-9 rounded-[10px] p-0" aria-haspopup="menu"
+                    <button id="theme-toggle" type="button" class="btn btn-sm btn-ghost glass h-9 w-9 rounded-[10px] p-0" aria-haspopup="menu"
                         aria-expanded="false" aria-controls="theme-list" data-i18n-label="switch_theme">
                         <i class="ph ph-palette text-lg"></i>
                     </button>
@@ -271,7 +272,7 @@
                 <i class="ph ph-megaphone shrink-0 text-xl"></i>
                 <span id="announce-banner-text" class="text-sm font-medium leading-snug" dir="auto"></span>
             </div>
-            <button id="announce-banner-close" class="btn btn-circle btn-ghost btn-xs shrink-0" data-i18n-label="close">
+            <button id="announce-banner-close" type="button" class="btn btn-circle btn-ghost btn-xs shrink-0" data-i18n-label="close">
                 <i class="ph ph-x text-sm"></i>
             </button>
         </div>
@@ -282,7 +283,7 @@
                 <i id="status-banner-icon" class="ph ph-warning-circle shrink-0 text-xl"></i>
                 <span id="status-banner-text" class="text-sm font-medium leading-snug"></span>
             </div>
-            <a id="status-banner-action" hidden target="_blank" rel="noopener"
+            <a id="status-banner-action" hidden target="_blank" rel="noopener noreferrer"
                 class="btn btn-sm btn-warning inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl font-semibold shadow-sm">
                 <i class="ph ph-arrows-clockwise text-base"></i>
                 <span id="status-banner-action-text" data-i18n="renew">Renew</span>
@@ -320,7 +321,7 @@
                 <div class="flex items-start justify-between gap-3">
                     <div class="min-w-0">
                         <p class="text-[11px] font-medium text-base-content/55" data-i18n="account">Account</p>
-                        <h1 id="username" dir="auto" class="mt-0.5 truncate text-2xl font-semibold tracking-tight sm:text-[1.75rem]"></h1>
+                        <h1 id="username" class="mt-0.5 truncate text-start text-2xl font-semibold tracking-tight sm:text-[1.75rem]"><span dir="auto"></span></h1>
                         <span id="service-name" dir="auto" hidden class="mt-1.5 inline-flex max-w-full items-center gap-1.5 truncate rounded-lg border border-base-content/10 bg-base-content/[0.05] px-2 py-0.5 text-[11px] font-medium text-base-content/75"></span>
                     </div>
                     <span id="status-badge" class="badge badge-md shrink-0 gap-1.5 rounded-full border border-current/20 px-2.5 py-2.5 text-xs font-medium">
@@ -476,7 +477,7 @@
         <!-- ========================= USAGE DASHBOARD ========================= -->
         <div id="usage-sentinel" aria-hidden="true" class="h-px"></div>
         <section id="usage-card" hidden class="reveal card glass mb-4 overflow-hidden rounded-[20px] sm:mb-5">
-            <button id="usage-head" class="collapse-head flex w-full items-center justify-between gap-2 p-4 sm:px-5"
+            <button id="usage-head" type="button" class="collapse-head flex w-full items-center justify-between gap-2 p-4 sm:px-5"
                 data-collapse="usage-body" aria-expanded="true" aria-controls="usage-body">
                 <span class="flex min-w-0 items-center gap-2 text-base font-semibold sm:text-[17px]">
                     <i class="ph ph-chart-bar shrink-0 text-lg text-base-content/65"></i>
@@ -491,10 +492,10 @@
                         <div class="flex items-center justify-between gap-2">
                             <div id="usage-range" role="tablist" aria-label="Usage range"
                                 class="seg-track no-scrollbar overflow-x-auto">
-                                <button id="usage-range-24h" hidden role="tab" class="range-pill" data-range="1" aria-selected="false" data-i18n="usage_range_24h">24H</button>
-                                <button role="tab" class="range-pill" data-range="7" aria-selected="false" data-i18n="usage_range_7d">7D</button>
-                                <button role="tab" class="range-pill" data-range="30" aria-selected="true" data-i18n="usage_range_30d">30D</button>
-                                <button role="tab" class="range-pill" data-range="90" aria-selected="false" data-i18n="usage_range_90d">90D</button>
+                                <button id="usage-range-24h" type="button" hidden role="tab" class="range-pill" data-range="1" aria-selected="false" data-i18n="usage_range_24h">24H</button>
+                                <button type="button" role="tab" class="range-pill" data-range="7" aria-selected="false" data-i18n="usage_range_7d">7D</button>
+                                <button type="button" role="tab" class="range-pill" data-range="30" aria-selected="true" data-i18n="usage_range_30d">30D</button>
+                                <button type="button" role="tab" class="range-pill" data-range="90" aria-selected="false" data-i18n="usage_range_90d">90D</button>
                             </div>
                         </div>
                         <div id="usage-chart" class="usage-chart" role="img">
@@ -518,7 +519,7 @@
 
         <!-- ============================ CONFIGS ============================ -->
         <section class="reveal card glass mb-4 overflow-hidden rounded-[20px] sm:mb-5">
-            <button class="collapse-head flex w-full items-center justify-between gap-2 p-4 sm:px-5"
+            <button type="button" class="collapse-head flex w-full items-center justify-between gap-2 p-4 sm:px-5"
                 data-collapse="configs-body" aria-expanded="true" aria-controls="configs-body">
                 <span class="flex items-center gap-2 text-base font-semibold sm:text-[17px]">
                     <i class="ph ph-list-bullets shrink-0 text-lg text-base-content/65"></i>
@@ -533,19 +534,19 @@
                     <div class="px-4 pb-4 sm:px-5 sm:pb-5">
                         <!-- Bulk actions: single balanced row even on compact 360px phones -->
                         <div class="mb-3 flex items-center gap-1.5 sm:gap-2">
-                            <button id="copy-sub" class="btn btn-aurora-cta h-10 min-w-0 flex-1 gap-1.5 whitespace-nowrap rounded-xl px-2.5 text-xs font-semibold sm:h-11 sm:px-3.5 sm:text-sm">
+                            <button id="copy-sub" type="button" class="btn btn-aurora-cta h-10 min-w-0 flex-1 gap-1.5 whitespace-nowrap rounded-xl px-2.5 text-xs font-semibold sm:h-11 sm:px-3.5 sm:text-sm">
                                 <i class="ph ph-link-simple shrink-0 text-base sm:text-lg"></i>
                                 <span class="truncate" data-i18n-dyn="copy_sub">Copy sub</span>
                             </button>
-                            <button id="copy-all" class="btn glass h-10 min-w-0 flex-1 gap-1.5 whitespace-nowrap rounded-xl px-2.5 text-xs font-medium sm:h-11 sm:px-3.5 sm:text-sm">
+                            <button id="copy-all" type="button" class="btn glass h-10 min-w-0 flex-1 gap-1.5 whitespace-nowrap rounded-xl px-2.5 text-xs font-medium sm:h-11 sm:px-3.5 sm:text-sm">
                                 <i class="ph ph-copy shrink-0 text-base sm:text-lg"></i>
                                 <span class="truncate" data-i18n-dyn="copy_all">Copy all</span>
                             </button>
-                            <button id="sub-format-btn" class="btn btn-square glass h-10 w-10 shrink-0 rounded-xl sm:h-11 sm:w-11"
+                            <button id="sub-format-btn" type="button" class="btn btn-square glass h-10 w-10 shrink-0 rounded-xl sm:h-11 sm:w-11"
                                 data-i18n-label="sub_formats" data-i18n-title="sub_formats">
                                 <i class="ph ph-sliders-horizontal text-lg text-base-content/80 sm:text-xl"></i>
                             </button>
-                            <button id="sub-qr" class="btn btn-square glass h-10 w-10 shrink-0 rounded-xl sm:h-11 sm:w-11"
+                            <button id="sub-qr" type="button" class="btn btn-square glass h-10 w-10 shrink-0 rounded-xl sm:h-11 sm:w-11"
                                 data-i18n-label="sub_qr" data-i18n-title="sub_qr">
                                 <i class="ph ph-qr-code text-lg text-base-content/80 sm:text-xl"></i>
                             </button>
@@ -565,19 +566,19 @@
                                 </button>
                             </label>
                             <div class="sub-tile inline-flex shrink-0 items-center gap-0.5 rounded-xl p-1">
-                                <button id="config-group" class="btn btn-ghost btn-square h-7 w-7 min-h-0 rounded-lg sm:h-8 sm:w-8"
+                                <button id="config-group" type="button" class="btn btn-ghost btn-square h-7 w-7 min-h-0 rounded-lg sm:h-8 sm:w-8"
                                     aria-pressed="false" data-i18n-label="group_by_country" data-i18n-title="group_by_country">
                                     <i class="ph ph-flag text-base sm:text-lg"></i>
                                 </button>
-                                <button id="config-select" class="btn btn-ghost btn-square h-7 w-7 min-h-0 rounded-lg sm:h-8 sm:w-8"
+                                <button id="config-select" type="button" class="btn btn-ghost btn-square h-7 w-7 min-h-0 rounded-lg sm:h-8 sm:w-8"
                                     aria-pressed="false" data-i18n-label="select_configs" data-i18n-title="select_configs">
                                     <i class="ph ph-checks text-base sm:text-lg"></i>
                                 </button>
-                                <button id="config-export" class="btn btn-ghost btn-square h-7 w-7 min-h-0 rounded-lg sm:h-8 sm:w-8"
+                                <button id="config-export" type="button" class="btn btn-ghost btn-square h-7 w-7 min-h-0 rounded-lg sm:h-8 sm:w-8"
                                     data-i18n-label="export_configs" data-i18n-title="export_configs">
                                     <i class="ph ph-download-simple text-base sm:text-lg"></i>
                                 </button>
-                                <button id="config-export-json" class="btn btn-ghost btn-square h-7 w-7 min-h-0 rounded-lg sm:h-8 sm:w-8"
+                                <button id="config-export-json" type="button" class="btn btn-ghost btn-square h-7 w-7 min-h-0 rounded-lg sm:h-8 sm:w-8"
                                     data-i18n-label="export_json" data-i18n-title="export_json">
                                     <i class="ph ph-brackets-curly text-base sm:text-lg"></i>
                                 </button>
@@ -598,7 +599,7 @@
                                 <button id="select-all-toggle" type="button"
                                     class="btn btn-ghost btn-xs rounded-lg px-2 text-[11px] font-medium text-primary hover:bg-primary/15"></button>
                             </div>
-                            <button id="copy-selected" class="btn btn-sm btn-primary gap-1.5 rounded-lg font-medium">
+                            <button id="copy-selected" type="button" class="btn btn-sm btn-primary gap-1.5 rounded-lg font-medium">
                                 <i class="ph ph-copy text-base"></i>
                                 <span data-i18n-dyn="copy_selected">Copy selected</span>
                             </button>
@@ -614,7 +615,7 @@
         <!-- ========================= OPENVPN & VPN FILES ========================= -->
         <div id="vpn-sentinel" aria-hidden="true" class="h-px"></div>
         <section id="vpn-card" hidden class="reveal card glass mb-4 overflow-hidden rounded-[20px] sm:mb-5">
-            <button class="collapse-head flex w-full items-center justify-between gap-2 p-4 sm:px-5"
+            <button type="button" class="collapse-head flex w-full items-center justify-between gap-2 p-4 sm:px-5"
                 data-collapse="vpn-body" aria-expanded="true" aria-controls="vpn-body">
                 <span class="flex items-center gap-2 text-base font-semibold sm:text-[17px]">
                     <i class="ph ph-shield-check shrink-0 text-lg text-base-content/65"></i>
@@ -641,7 +642,7 @@
 
         <!-- ============================== APPS ============================== -->
         <section id="apps-card" hidden class="reveal card glass mb-4 overflow-hidden rounded-[20px] sm:mb-5">
-            <button class="collapse-head flex w-full items-center justify-between gap-2 p-4 sm:px-5"
+            <button type="button" class="collapse-head flex w-full items-center justify-between gap-2 p-4 sm:px-5"
                 data-collapse="apps-body" aria-expanded="true" aria-controls="apps-body">
                 <span class="flex items-center gap-2 text-base font-semibold sm:text-[17px]">
                     <i class="ph ph-squares-four shrink-0 text-lg text-base-content/65"></i>
@@ -654,7 +655,8 @@
                 <div class="collapsey-inner">
                     <div class="px-4 pb-4 sm:px-5 sm:pb-5">
                         <div id="os-tabs" role="tablist" class="sub-tile os-tabs no-scrollbar mb-3.5 overflow-x-auto"></div>
-                        <div id="apps-list" class="aurora-scroll grid max-h-[20rem] grid-cols-1 gap-2 overflow-y-auto pe-1 sm:max-h-none sm:grid-cols-2 sm:gap-2.5 sm:overflow-visible sm:pe-0"></div>
+                        <div id="apps-list" class="aurora-scroll grid max-h-[22rem] grid-cols-1 gap-2 overflow-y-auto pe-1 sm:max-h-none sm:grid-cols-2 sm:gap-2.5 sm:overflow-visible sm:pe-0"></div>
+                        <div id="apps-vpn-toggle" hidden class="mt-3 flex justify-center"></div>
                     </div>
                 </div>
             </div>
@@ -662,13 +664,13 @@
 
         <!-- ============================= FOOTER ============================= -->
         <footer class="reveal mt-6 flex flex-wrap items-center justify-center gap-2.5 text-center sm:mt-7">
-            <a id="usage-link" hidden target="_blank" rel="noopener"
+            <a id="usage-link" hidden target="_blank" rel="noopener noreferrer"
                 class="btn btn-ghost btn-sm glass h-9 gap-2 rounded-[10px] px-3.5 font-medium"
                 data-i18n-label="usage_api">
                 <i class="ph ph-chart-line-up text-base"></i>
                 <span data-i18n="usage_api">Usage data</span>
             </a>
-            <a id="support-link" hidden target="_blank" rel="noopener"
+            <a id="support-link" hidden target="_blank" rel="noopener noreferrer"
                 class="btn btn-ghost btn-sm glass h-9 gap-2 rounded-[10px] px-3.5 font-medium">
                 <i class="ph ph-lifebuoy text-base"></i>
                 <span data-i18n="support">Get support</span>
@@ -676,7 +678,7 @@
         </footer>
 
         <!-- ============================ QR MODAL ============================ -->
-        <dialog id="qr-modal" class="modal modal-bottom sm:modal-middle">
+        <dialog id="qr-modal" class="modal modal-bottom sm:modal-middle" aria-labelledby="qr-title">
             <div class="modal-box modal-glass aurora-scroll max-w-sm rounded-[22px] text-center sm:rounded-[20px]">
                 <div class="sheet-handle sm:hidden" aria-hidden="true"></div>
                 <h3 id="qr-title" class="mb-1 text-lg font-semibold" dir="auto"></h3>
@@ -685,23 +687,23 @@
                     <div id="qr-box" class="qr-box h-full w-full"></div>
                 </div>
                 <div class="modal-action mt-5 justify-center gap-2">
-                    <button id="qr-copy" class="btn btn-primary btn-aurora-cta flex-1 gap-1.5 rounded-xl font-semibold">
+                    <button id="qr-copy" type="button" class="btn btn-primary btn-aurora-cta flex-1 gap-1.5 rounded-xl font-semibold">
                         <i class="ph ph-copy text-base"></i>
                         <span data-i18n-dyn="copy">Copy</span>
                     </button>
-                    <button id="qr-close" class="btn btn-ghost glass flex-1 rounded-xl font-medium" data-i18n="close">Close</button>
+                    <button id="qr-close" type="button" class="btn btn-ghost glass flex-1 rounded-xl font-medium" data-i18n="close">Close</button>
                 </div>
             </div>
             <form method="dialog" class="modal-backdrop"><button>close</button></form>
         </dialog>
 
         <!-- ======================= SUB FORMATS MODAL ======================= -->
-        <dialog id="fmt-modal" class="modal modal-bottom sm:modal-middle">
+        <dialog id="fmt-modal" class="modal modal-bottom sm:modal-middle" aria-labelledby="fmt-modal-title">
             <div class="modal-box modal-glass aurora-scroll max-w-sm rounded-[22px] sm:rounded-[20px]">
                 <div class="sheet-handle sm:hidden" aria-hidden="true"></div>
                 <div class="mb-3 flex items-center justify-between gap-2">
-                    <h3 class="text-lg font-semibold" data-i18n="sub_formats">Subscription format</h3>
-                    <button id="fmt-modal-close" class="btn btn-circle btn-ghost btn-sm" data-i18n-label="close">
+                    <h3 id="fmt-modal-title" class="text-lg font-semibold" data-i18n="sub_formats">Subscription format</h3>
+                    <button id="fmt-modal-close" type="button" class="btn btn-circle btn-ghost btn-sm" data-i18n-label="close">
                         <i class="ph ph-x text-base"></i>
                     </button>
                 </div>
@@ -711,7 +713,7 @@
         </dialog>
 
         <!-- ======================== CONFIG DETAILS MODAL ======================== -->
-        <dialog id="cfg-modal" class="modal modal-bottom sm:modal-middle">
+        <dialog id="cfg-modal" class="modal modal-bottom sm:modal-middle" aria-labelledby="cfg-modal-title">
             <div class="modal-box modal-glass aurora-scroll max-w-md rounded-[22px] sm:rounded-[20px]">
                 <div class="sheet-handle sm:hidden" aria-hidden="true"></div>
                 <div class="mb-3 flex items-center justify-between gap-2">
@@ -720,31 +722,55 @@
                         <h3 id="cfg-modal-title" class="truncate text-start text-lg font-semibold"><span dir="auto"></span></h3>
                     </div>
                     <div class="flex shrink-0 items-center gap-1.5">
-                        <button id="cfg-modal-pin" class="btn btn-circle btn-ghost btn-sm glass shrink-0" data-i18n-label="pin">
+                        <button id="cfg-modal-pin" type="button" class="btn btn-circle btn-ghost btn-sm glass shrink-0" data-i18n-label="pin">
                             <i class="ph ph-push-pin text-lg"></i>
                         </button>
-                        <button id="cfg-modal-share" hidden class="btn btn-circle btn-ghost btn-sm glass shrink-0" data-i18n-label="share" data-i18n-title="share">
+                        <button id="cfg-modal-share" type="button" hidden class="btn btn-circle btn-ghost btn-sm glass shrink-0" data-i18n-label="share" data-i18n-title="share">
                             <i class="ph ph-share-network text-lg text-base-content/75"></i>
                         </button>
-                        <button id="cfg-modal-qr" class="btn btn-circle btn-ghost btn-sm glass shrink-0" data-i18n-label="qrcode" data-i18n-title="qrcode">
+                        <button id="cfg-modal-qr" type="button" class="btn btn-circle btn-ghost btn-sm glass shrink-0" data-i18n-label="qrcode" data-i18n-title="qrcode">
                             <i class="ph ph-qr-code text-lg text-base-content/75"></i>
                         </button>
                     </div>
                 </div>
                 <div id="cfg-modal-fields" class="grid grid-cols-2 gap-2"></div>
                 <div class="modal-action mt-4 justify-center gap-2">
-                    <button id="cfg-modal-copy" class="btn btn-primary btn-aurora-cta flex-1 gap-1.5 rounded-xl font-semibold">
+                    <button id="cfg-modal-copy" type="button" class="btn btn-primary btn-aurora-cta flex-1 gap-1.5 rounded-xl font-semibold">
                         <i class="ph ph-copy text-base"></i>
                         <span data-i18n-dyn="copy_link">Copy link</span>
                     </button>
-                    <button id="cfg-modal-close" class="btn btn-ghost glass flex-1 rounded-xl font-medium" data-i18n="close">Close</button>
+                    <button id="cfg-modal-close" type="button" class="btn btn-ghost glass flex-1 rounded-xl font-medium" data-i18n="close">Close</button>
                 </div>
             </div>
             <form method="dialog" class="modal-backdrop"><button>close</button></form>
         </dialog>
 
+        <!-- ========================== APP VERSIONS MODAL ========================== -->
+        <dialog id="app-modal" class="modal modal-bottom sm:modal-middle" aria-labelledby="app-modal-title">
+            <div class="modal-box modal-glass aurora-scroll max-w-md rounded-[22px] sm:rounded-[20px]">
+                <div class="sheet-handle sm:hidden" aria-hidden="true"></div>
+                <div class="mb-3.5 flex items-center justify-between gap-2.5">
+                    <div class="flex min-w-0 flex-1 items-center gap-2.5">
+                        <div id="app-modal-icon" class="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-base-content/10 bg-base-content/[0.06] text-base font-semibold text-base-content/85"></div>
+                        <div class="min-w-0 flex-1 text-start">
+                            <div class="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                                <h3 id="app-modal-title" class="min-w-0 truncate text-start text-base font-semibold leading-tight sm:text-lg"><span dir="auto"></span></h3>
+                                <span id="app-modal-badges" hidden class="inline-flex shrink-0 items-center gap-1"></span>
+                            </div>
+                            <p id="app-modal-meta" class="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[11px] font-medium text-base-content/55"></p>
+                        </div>
+                    </div>
+                    <button id="app-modal-close" type="button" class="btn btn-circle btn-ghost btn-sm shrink-0" data-i18n-label="close">
+                        <i class="ph ph-x text-base"></i>
+                    </button>
+                </div>
+                <div id="app-modal-body" class="space-y-3"></div>
+            </div>
+            <form method="dialog" class="modal-backdrop"><button>close</button></form>
+        </dialog>
+
         <!-- ========================= ALERTS MODAL ========================= -->
-        <dialog id="alerts-modal" class="modal modal-bottom sm:modal-middle">
+        <dialog id="alerts-modal" class="modal modal-bottom sm:modal-middle" aria-labelledby="alerts-modal-title">
             <div class="modal-box modal-glass aurora-scroll max-w-md rounded-[22px] sm:rounded-[20px]">
                 <div class="sheet-handle sm:hidden" aria-hidden="true"></div>
                 <div class="mb-3.5 flex items-center justify-between gap-2.5">
@@ -754,7 +780,7 @@
                         </span>
                         <div class="min-w-0">
                             <div class="flex items-center gap-2">
-                                <h3 class="truncate text-base font-semibold sm:text-lg" data-i18n="alerts_title">Smart alerts</h3>
+                                <h3 id="alerts-modal-title" class="truncate text-base font-semibold sm:text-lg" data-i18n="alerts_title">Smart alerts</h3>
                                 <span id="alerts-modal-badge" class="badge badge-sm shrink-0 rounded-full border border-current/20 px-2 font-medium"></span>
                             </div>
                         </div>

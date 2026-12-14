@@ -18,7 +18,7 @@ Matte carbon UI · usage dashboard · EN/FA/RU/ZH + RTL · opt-in Web Push · Ta
 | ![Rebecca Default dark subscription page](assets/screenshots/preview-rebecca-dark.png) | ![Rebecca Default light subscription page](assets/screenshots/preview-rebecca-light.png) |
 | ![Rebecca Default Smart Alerts modal](assets/screenshots/preview-rebecca-alerts-dark.png) | ![Rebecca Default Smart Alerts modal (Light)](assets/screenshots/preview-rebecca-alerts-light.png) |
 
-*Rebecca Default Subscription Template (v4.3.3 · `rebecca` & `auroralight`) — authentic Rebecca panel matte carbon default surfaces, official monochrome winged-R emblem, opt-in Smart Web Push alerts with per-event controls, dual usage/time rings, exact Rebecca rolling quota-reset countdown, responsive SVG bar chart with rolling 24H view and smart service forecast, native mobile bottom sheets, and crisp LTR/RTL typography (`Inter` variable + `Dastkhat NoEn` variable).*
+*Rebecca Default Subscription Template (v4.4.1 · `rebecca` & `auroralight`) — authentic Rebecca panel matte carbon default surfaces, official monochrome winged-R emblem, Apps 2.0 one-click direct binary downloads with architecture detection & versions modal, opt-in Smart Web Push alerts with per-event controls and automatic language sync, dual usage/time rings, exact Rebecca rolling quota-reset countdown, responsive SVG bar chart with rolling 24H view and smart service forecast, native mobile bottom sheets, and razor-sharp LTR/RTL BiDi typography (`Inter` variable + `Dastkhat NoEn` variable).*
 
 ---
 
@@ -32,7 +32,8 @@ Matte carbon UI · usage dashboard · EN/FA/RU/ZH + RTL · opt-in Web Push · Ta
 - **Usage Dashboard 2.0** — rolling `24H` (hourly via UTC-day fetch), `7D`, `30D`, and true `90D` history charts (`?start=`), cycle-accurate period summary pill (Total, Daily Avg, Peak), multi-factor **Smart Service Forecast** (exposure-weighted EWMA pace, reset-aware safety margin, safe daily budget guidance, expiry & reserved-plan awareness, and sub-24h hour precision), threshold alerts, per-server breakdown, offline cache, and 5-min auto-refresh.
 - **Smart Configs 2.0** — search (remarks, protocols, transports, SNI, host), protocol filters (VMess, VLESS, Trojan, Shadowsocks, Hysteria2, TUIC, SSH, WireGuard, AmneziaWG, MTProto), pin/favorite configs, clean metadata summary subline (`Reality · TCP · server:port`), click-to-inspect **Connection Details Modal** with per-field copy, localized group-by-country (`Intl.DisplayNames`), bulk select + copy, `.txt`/`.json` export, direct `.conf` download for WireGuard and AmneziaWG (with full obfuscation params), and multi-format subscription popover (`Clash Meta`, `Sing-box`, `V2Ray JSON`, `OpenWrt PassWall`, `WireGuard`).
 - **VPN & Remote Access Files** (OpenVPN · WireGuard · AmneziaWG · SSTP · GRE · L2TP/IPsec · PPTP · IKEv2 · Cisco AnyConnect) — download/copy `.ovpn` and `.conf` profiles, masked credential cards with MTU/TTL/DNS, one-click Linux (`ip tunnel`) & MikroTik RouterOS (`/interface gre`) CLI commands for GRE, and Windows `.pbk` (phonebook) generation for PPTP, L2TP, IKEv2, and SSTP.
-- **Apps & Multi-Language** — OS-grouped client catalogue (`src/apps.json`), EN/FA/RU/ZH with full BiDi RTL support (`Inter` + `Dastkhat NoEn`), PWA-ready single self-contained HTML output, and zero external requests at runtime.
+- **Apps 2.0 (One-Click Direct Downloads)** — OS-grouped client catalogue (`Happ`, `Hiddify`, `v2rayNG`, `Karing`, `FlClash`, `v2rayN`, `Streisand`, `V2Box`, `Shadowrocket`, `Clash Verge Rev`, `ClashX Meta`, `Throne`, `NekoBox`, `sing-box`, plus traditional VPN clients `OpenVPN Connect`, `OpenVPN GUI`, `WireGuard`, `AmneziaVPN`, `AmneziaWG`, `Cisco Secure Client`) with a 4-layer direct download engine (instant Layer-0 binaries → 6-hour localStorage cache → live GitHub Latest Release API with CPU architecture detection → verified build-time fallbacks), an **All Versions & Details Modal** (`#app-modal`), smart protocol-aware hiding of unused VPN apps, optional `githubProxy` mirror support, and `npm run sync:apps` link verifier.
+- **Multi-Language & Resilient PWA** — EN/FA/RU/ZH with full BiDi RTL support (`Inter` + `Dastkhat NoEn`), single self-contained `index.html`, zero external requests at runtime, offline cache, error boundaries, and ARIA accessibility.
 
 ---
 
@@ -67,10 +68,10 @@ Copy the compiled single-file template into Rebecca's bundled templates director
   <meta name="aurora-default-theme" content="rebecca" />
   <meta name="aurora-default-lang" content="en" />
   <meta name="aurora-server-breakdown" content="true" />
-  <script>window.AURORA_BRAND = {"name":"Rebecca","defaultTheme":"rebecca"};</script>
+  <script>window.AURORA_BRAND = {"name":"Rebecca","defaultTheme":"rebecca","githubProxy":""};</script>
   ```
 - **Supported Themes (`data-theme`):** `rebecca` (default), `auroralight` (`Light`), `auroradark` (`Midnight`), `amoleddark` (`AMOLED Dark`).
-- **Apps:** Edit `window.AURORA_APPS` in `dist/index.html` or `src/apps.json` before rebuilding.
+- **Apps:** Edit `window.AURORA_APPS` in `dist/index.html` or `src/apps.json`, and run `npm run sync:apps` to refresh verified fallback links.
 
 ---
 
@@ -78,7 +79,9 @@ Copy the compiled single-file template into Rebecca's bundled templates director
 
 ```bash
 npm ci
+npm run sync:apps  # refresh fallbackDownloads & verify all App Store / direct links
 npm run build      # → dist/index.html
+npm run verify     # build + pongo2 guard + automated tests
 npm run serve      # preview at http://localhost:8787
 npm run guard      # re-verify directive guard
 ```

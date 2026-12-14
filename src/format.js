@@ -80,19 +80,15 @@ export function escapeHtml(s) {
 }
 
 /**
- * Strict encoder for attribute values (href/title built from config remarks).
- * Every non-alphanumeric character outside the URL-safe set is entity-encoded
- * so hostile remarks can't break out of a quoted attribute.
+ * Safe HTML5 attribute encoder (href/title/data-*). Escapes HTML syntax and
+ * control whitespace while preserving full UTF-8 / emoji surrogate pairs intact.
  */
 export function escapeAttr(s) {
-    return String(s).replace(/[^a-zA-Z0-9]/g, (c) => {
-        if ("-._~:/?#[]@!$&'()*+,;=%".indexOf(c) !== -1) {
-            if (c === "&") return "&amp;";
-            if (c === "'") return "&#39;";
-            return c;
-        }
-        return "&#" + c.charCodeAt(0) + ";";
-    });
+    return String(s).replace(/[&<>"'`\r\n\t]/g, (c) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;",
+        '"': "&quot;", "'": "&#39;", "`": "&#96;",
+        "\r": "&#13;", "\n": "&#10;", "\t": "&#9;",
+    })[c]);
 }
 
 function safeDecodeURIComponent(s) {
@@ -261,8 +257,10 @@ export function parseConfigMeta(uri) {
                 const security = tls === "tls" ? "TLS" : tls === "reality" ? "Reality" : "";
                 const server = String(j.add || "");
                 const port = j.port ? String(j.port) : "";
-                const sni = String(j.sni || j.host || "");
+                const sni = String(j.sni || "");
+                const host = String(j.host || "");
                 const path = String(j.path || "");
+                const mode = String(j.mode || "");
                 const chips = [security, net].filter(Boolean);
                 const hostPort = server ? (port ? `${server}:${port}` : server) : "";
                 return {
@@ -272,8 +270,9 @@ export function parseConfigMeta(uri) {
                     id: String(j.id || ""),
                     security: security || "None",
                     transport: net,
+                    mode,
                     sni,
-                    host: String(j.host || ""),
+                    host,
                     path,
                     fp: String(j.fp || ""),
                     alpn: String(j.alpn || ""),
@@ -381,6 +380,7 @@ export function parseConfigMeta(uri) {
         const sni = getP("sni") || getP("peer") || "";
         const host = getP("host") || getP("obfsParam") || "";
         const path = getP("path") || getP("serviceName") || (parts.pathname && parts.pathname !== "/" ? parts.pathname : "");
+        const mode = getP("mode") || "";
         const flow = getP("flow") || "";
         const fp = getP("fp") || "";
         const alpn = getP("alpn") || "";
@@ -403,6 +403,7 @@ export function parseConfigMeta(uri) {
             id,
             security: security || "None",
             transport: transport || "TCP",
+            mode,
             sni,
             host,
             path,
@@ -483,8 +484,10 @@ export function generatePbkEntry(item, index = 1) {
     const sectionName = String(item.remark || item.name || item.server || "VPN")
         .replace(/[\[\]\r\n]/g, "_")
         .trim() || "VPN";
-    const server = String(item.server).trim();
-    const comment = item.username ? `Username: ${item.username}` : "";
+    const server = String(item.server).replace(/[\r\n]+/g, "").trim();
+    if (!server) return "";
+    const cleanUser = item.username ? String(item.username).replace(/[\r\n]+/g, " ").trim() : "";
+    const comment = cleanUser ? `Username: ${cleanUser}` : "";
 
     return [
         `[${sectionName}]`,

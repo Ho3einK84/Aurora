@@ -226,14 +226,19 @@ export function mountUsage(deps) {
                 } catch (_) {}
             }
             if (!res) throw new Error("usage fetch failed");
+            if (typeof deps.onWorkingUrl === "function") {
+                try { deps.onWorkingUrl(workingBase); } catch (_) {}
+            }
             const ctype = (res.headers.get("content-type") || "").toLowerCase();
             const body = await res.text();
             let arr = null;
             let parsed = null;
+            let isJsonResponse = false;
             if (ctype.includes("application/json") || /^\s*[[{]/.test(body)) {
                 try {
                     parsed = JSON.parse(body);
                     arr = pickUsageArray(parsed);
+                    isJsonResponse = parsed != null;
                 } catch (_) {
                     const scraped = parseUsageFromHtml(body);
                     if (scraped) ({ arr, parsed } = scraped);
@@ -246,7 +251,7 @@ export function mountUsage(deps) {
                 history = arr;
                 let hRows = pickHourlyUsage(parsed);
                 // Rebecca 1.8.0 only emits `hourly_usages` when `start` & `end` share the same UTC date.
-                if (!hRows && ctype.includes("application/json")) {
+                if (!hRows && isJsonResponse) {
                     hRows = await fetchRollingHourly(workingBase);
                 }
                 hourly = hRows;
@@ -428,7 +433,7 @@ export function mountUsage(deps) {
             bars += `<g class="usage-bar-group" tabindex="0" role="graphics-symbol" aria-label="${escapeAttr(tip)}" data-tip="${escapeAttr(tip)}" data-cx="${cx.toFixed(1)}">` +
                 `<rect class="usage-bar-hit" x="${slotX.toFixed(2)}" y="${topPad}" width="${step.toFixed(2)}" height="${plotH}" rx="3" />` +
                 `<path class="usage-bar-rect${isPeak ? " is-peak" : ""}${v <= 0 ? " is-zero" : ""}" d="${topRoundedBarPath(x, y, barW, h, plotBottom)}" />` +
-                `<title>${escapeHtml(tip)}</title></g>`;
+                `</g>`;
         });
 
         const first = dateOf(rows[0]);
@@ -701,26 +706,30 @@ export function mountUsage(deps) {
         }
         const pct = ctx.usedTraffic / limit;
         const st = getState();
-        let cls = "", key = "";
+        let cls = "", key = "", icon = "ph-info";
         if (pct >= 1.0 || ctx.usedTraffic >= limit || st === "limited") {
-            cls = "bg-error/15 text-error";
+            cls = "border-error/25 bg-error/10 text-error";
             key = "usage_alert_100";
+            icon = "ph-warning";
         } else if (pct >= 0.9) {
-            cls = "bg-error/15 text-error";
+            cls = "border-error/25 bg-error/10 text-error";
             key = "usage_alert_90";
+            icon = "ph-warning-circle";
         } else if (pct >= 0.8) {
-            cls = "bg-warning/15 text-warning";
+            cls = "border-warning/25 bg-warning/10 text-warning";
             key = "usage_alert_80";
+            icon = "ph-gauge";
         } else if (pct >= 0.5) {
-            cls = "bg-info/15 text-info";
+            cls = "border-info/25 bg-info/10 text-info";
             key = "usage_alert_50";
+            icon = "ph-info";
         }
         if (!key) {
             setHidden(el, true);
             return;
         }
-        el.className = `rounded-xl px-3 py-2 text-[12px] font-semibold ${cls}`;
-        el.textContent = t(key);
+        el.className = `flex items-center gap-2 rounded-xl border px-3 py-2 text-[12px] font-semibold ${cls}`;
+        el.innerHTML = `<i class="ph ${icon} shrink-0 text-base"></i><span class="min-w-0 leading-snug">${escapeHtml(t(key))}</span>`;
         setHidden(el, false);
     }
 
@@ -819,6 +828,11 @@ export function mountUsage(deps) {
             wireRangePills();
             wireChartResize();
             startAutoRefresh();
+        },
+        async refreshIfNeeded() {
+            if (history !== null && !stale) return;
+            await load();
+            render();
         },
         rerender: render,
     };

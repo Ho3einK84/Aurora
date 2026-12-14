@@ -54,7 +54,8 @@ export function parsePanelDate(raw) {
         const sec = num(s);
         return sec > 0 ? new Date(sec < 1e12 ? sec * 1000 : sec) : null;
     }
-    const iso = s.endsWith("Z") || /[+-]\d{2}:?\d{2}$/.test(s) ? s : s + "Z";
+    const norm = s.replace(/^(\d{4}-\d{2}-\d{2})\s+(\d{2}:\d{2})/, "$1T$2");
+    const iso = /(?:[zZ]|[+-]\d{2}:?\d{2})$/.test(norm) ? norm : norm + "Z";
     const d = new Date(iso);
     return isNaN(d.getTime()) ? null : d;
 }
@@ -76,7 +77,11 @@ export function dateOf(r) {
     if (ymd) {
         return new Date(Number(ymd[1]), Number(ymd[2]) - 1, Number(ymd[3]), 12, 0, 0);
     }
-    return new Date(s);
+    const norm = s.replace(/^(\d{4}-\d{2}-\d{2})\s+(\d{2}:\d{2})/, "$1T$2");
+    const iso = /^\d{4}-\d{2}-\d{2}T/.test(norm) && !/(?:[zZ]|[+-]\d{2}:?\d{2})$/.test(norm)
+        ? norm + "Z"
+        : norm;
+    return new Date(iso);
 }
 
 /**

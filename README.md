@@ -5,7 +5,7 @@
 Matte carbon UI · usage dashboard · EN/FA/RU/ZH + RTL · opt-in Web Push · Tailwind v4 + DaisyUI v5 + vanilla JS
 
 > [!NOTE]
-> This **`rebecca-edition`** branch is the source for Rebecca panel's bundled **Default Subscription Page Template** ([`templates/subscription/index.html`](https://github.com/rebeccapanel/Rebecca/blob/dev/templates/subscription/index.html) in `rebeccapanel/Rebecca`), built from **Aurora v4.3.3**.
+> This **`rebecca-edition`** branch is the source for Rebecca panel's bundled **Default Subscription Page Template** ([`templates/subscription/index.html`](https://github.com/rebeccapanel/Rebecca/blob/dev/templates/subscription/index.html) in `rebeccapanel/Rebecca`), built from **Aurora v4.4.2**.
 >
 > Looking for the standalone white-label **Aurora** edition (with `Aurora Dark` as default and the one-line installer)? Switch to the [`main`](https://github.com/Ho3einK84/Aurora/tree/main) branch.
 
@@ -18,7 +18,7 @@ Matte carbon UI · usage dashboard · EN/FA/RU/ZH + RTL · opt-in Web Push · Ta
 | ![Rebecca Default dark subscription page](assets/screenshots/preview-rebecca-dark.png) | ![Rebecca Default light subscription page](assets/screenshots/preview-rebecca-light.png) |
 | ![Rebecca Default Smart Alerts modal](assets/screenshots/preview-rebecca-alerts-dark.png) | ![Rebecca Default Smart Alerts modal (Light)](assets/screenshots/preview-rebecca-alerts-light.png) |
 
-*Rebecca Default Subscription Template (v4.4.1 · `rebecca` & `auroralight`) — authentic Rebecca panel matte carbon default surfaces, official monochrome winged-R emblem, Apps 2.0 one-click direct binary downloads with architecture detection & versions modal, opt-in Smart Web Push alerts with per-event controls and automatic language sync, dual usage/time rings, exact Rebecca rolling quota-reset countdown, responsive SVG bar chart with rolling 24H view and smart service forecast, native mobile bottom sheets, and razor-sharp LTR/RTL BiDi typography (`Inter` variable + `Dastkhat NoEn` variable).*
+*Rebecca Default Subscription Template (v4.4.2 · `rebecca` & `auroralight`) — authentic Rebecca panel matte carbon default surfaces, official monochrome winged-R emblem, Apps 2.0 one-click direct binary downloads with architecture detection & versions modal, opt-in Smart Web Push alerts with per-event controls and automatic language sync, dual usage/time rings, exact Rebecca rolling quota-reset countdown, responsive SVG bar chart with rolling 24H view and smart service forecast, smooth shake-free native mobile bottom sheets, and razor-sharp LTR/RTL BiDi typography (`Inter` variable + `Dastkhat NoEn` variable).*
 
 ---
 

@@ -25,6 +25,30 @@ import {
 
 export { dateOf, usageValOf, trimPreCreationZeros };
 
+/** Classify a usage percentage & account state into the alert banner tier (pure, unit-tested). */
+export function resolveUsageAlert(usedTraffic, dataLimit, state = "active") {
+    const limit = num(dataLimit);
+    if (!(limit > 0)) return null;
+    const used = Math.max(0, num(usedTraffic));
+    const usedPct = used >= limit ? 100 : Math.min(99, Math.round((used / limit) * 100));
+    if (usedPct >= 100 || used >= limit || state === "limited") {
+        return { key: "usage_alert_100", pct: 100, tone: "error", icon: "ph-warning" };
+    }
+    if (usedPct >= 90) {
+        return { key: "usage_alert_90", pct: usedPct, tone: "error", icon: "ph-warning-circle" };
+    }
+    if (usedPct >= 80) {
+        return { key: "usage_alert_80", pct: usedPct, tone: "warning", icon: "ph-gauge" };
+    }
+    if (usedPct > 50) {
+        return { key: "usage_alert_50_over", pct: usedPct, tone: "info", icon: "ph-info" };
+    }
+    if (usedPct === 50) {
+        return { key: "usage_alert_50", pct: 50, tone: "info", icon: "ph-info" };
+    }
+    return null;
+}
+
 const CACHE_KEY = "aurora_usage";
 const REFRESH_MS = 5 * 60 * 1000;
 
@@ -427,7 +451,7 @@ export function mountUsage(deps) {
             const whenStr = isNaN(d)
                 ? ""
                 : isHourly
-                    ? ` ${t("usage_on")} ${fmtClock(d, lang())}`
+                    ? ` · ${fmtClock(d, lang())}`
                     : ` ${t("usage_on")} ${fmtDayMonth(d, lang())}`;
             const tip = `${locNum(f.value, lang())} ${f.unit}${whenStr}`;
             bars += `<g class="usage-bar-group" tabindex="0" role="graphics-symbol" aria-label="${escapeAttr(tip)}" data-tip="${escapeAttr(tip)}" data-cx="${cx.toFixed(1)}">` +
@@ -699,37 +723,19 @@ export function mountUsage(deps) {
 
     function renderAlert() {
         const el = $("#usage-alert");
-        const limit = ctx.dataLimit;
-        if (!(limit > 0)) {
+        const alert = resolveUsageAlert(ctx.usedTraffic, ctx.dataLimit, getState());
+        if (!alert) {
             setHidden(el, true);
             return;
         }
-        const pct = ctx.usedTraffic / limit;
-        const st = getState();
-        let cls = "", key = "", icon = "ph-info";
-        if (pct >= 1.0 || ctx.usedTraffic >= limit || st === "limited") {
-            cls = "border-error/25 bg-error/10 text-error";
-            key = "usage_alert_100";
-            icon = "ph-warning";
-        } else if (pct >= 0.9) {
-            cls = "border-error/25 bg-error/10 text-error";
-            key = "usage_alert_90";
-            icon = "ph-warning-circle";
-        } else if (pct >= 0.8) {
-            cls = "border-warning/25 bg-warning/10 text-warning";
-            key = "usage_alert_80";
-            icon = "ph-gauge";
-        } else if (pct >= 0.5) {
-            cls = "border-info/25 bg-info/10 text-info";
-            key = "usage_alert_50";
-            icon = "ph-info";
-        }
-        if (!key) {
-            setHidden(el, true);
-            return;
-        }
+        const cls = alert.tone === "error"
+            ? "border-error/25 bg-error/10 text-error"
+            : alert.tone === "warning"
+                ? "border-warning/25 bg-warning/10 text-warning"
+                : "border-info/25 bg-info/10 text-info";
+        const msg = fillTemplate(t(alert.key), { pct: locPct(alert.pct, lang()) });
         el.className = `flex items-center gap-2 rounded-xl border px-3 py-2 text-[12px] font-semibold ${cls}`;
-        el.innerHTML = `<i class="ph ${icon} shrink-0 text-base"></i><span class="min-w-0 leading-snug">${escapeHtml(t(key))}</span>`;
+        el.innerHTML = `<i class="ph ${alert.icon} shrink-0 text-base"></i><span class="min-w-0 leading-snug">${escapeHtml(msg)}</span>`;
         setHidden(el, false);
     }
 

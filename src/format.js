@@ -424,10 +424,12 @@ export function parseConfigMeta(uri) {
  */
 export function generateGreCli(item) {
     if (!item || !item.server) return null;
-    const server = String(item.address || item.server).trim();
-    const clientIp = String(item.clientAddress || "10.10.10.2/30").trim();
-    const mtu = item.mtu ? String(item.mtu).trim() : "1476";
-    const ttl = item.ttl ? String(item.ttl).trim() : "64";
+    const cleanArg = (v) => String(v || "").replace(/[\r\n\0]+/g, "").trim();
+    const server = cleanArg(item.address || item.server);
+    if (!server) return null;
+    const clientIp = cleanArg(item.clientAddress || "10.10.10.2/30");
+    const mtu = cleanArg(item.mtu) || "1476";
+    const ttl = cleanArg(item.ttl) || "64";
     const linux = [
         `sudo ip tunnel add gre-rebecca mode gre remote ${server} ttl ${ttl}`,
         `sudo ip addr add ${clientIp} dev gre-rebecca`,
@@ -450,7 +452,7 @@ export function downloadTextFile(text, filename, mimeType = "application/x-wireg
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 
 /** Sanitize file name for downloading configurations. */

@@ -8,18 +8,22 @@ import {
     downloadTextFile, safeFileName, parseConfigMeta,
 } from "./format.js";
 import { locNum, locCountry } from "./i18n.js";
-import { $, $$, setHidden, copyText, toast, flashCopied, flashCopyIcon, scrollTabIntoView } from "./ui.js";
+import { $, $$, setHidden, openDialog, closeDialog, copyText, toast, flashCopied, flashCopyIcon, scrollTabIntoView } from "./ui.js";
 import { storeGet, storeSet } from "./store.js";
 
 // pongo2 (the panel's template engine) autoescapes {{ link }} even though
 // the surrounding <script type="text/plain"> is raw text the browser never
 // entity-decodes — reverse exactly the 5 chars its htmlEscapeReplacer
 // touches so a config's `path=`/`host=` query params survive intact.
-const HTML_ENTITIES = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'" };
+const HTML_ENTITIES = {
+    "&amp;": "&", "&lt;": "<", "&gt;": ">",
+    "&quot;": '"', "&#34;": '"', "&#x22;": '"',
+    "&#39;": "'", "&#x27;": "'",
+};
 
-/** Undo pongo2's HTML-entity autoescaping of a raw config URI. */
+/** Undo pongo2 / Go html.EscapeString entity autoescaping of a raw config URI. */
 export function decodeHtmlEntities(s) {
-    return String(s).replace(/&amp;|&lt;|&gt;|&quot;|&#39;/g, (e) => HTML_ENTITIES[e]);
+    return String(s).replace(/&amp;|&lt;|&gt;|&quot;|&#34;|&#x22;|&#39;|&#x27;/gi, (e) => HTML_ENTITIES[e.toLowerCase()] || e);
 }
 
 /** Parse the newline-separated links block, dropping script-bearing schemes and duplicate URIs. */
@@ -298,7 +302,7 @@ export function mountConfigs(deps) {
         const qrBtn = $("#cfg-modal-qr");
         const pinModalBtn = $("#cfg-modal-pin");
         const shareModalBtn = $("#cfg-modal-share");
-        if (closeBtn) closeBtn.addEventListener("click", () => cfgModal.close());
+        if (closeBtn) closeBtn.addEventListener("click", () => closeDialog(cfgModal));
         if (pinModalBtn) {
             pinModalBtn.addEventListener("click", () => {
                 if (!activeModalRow) return;
@@ -327,7 +331,7 @@ export function mountConfigs(deps) {
         if (qrBtn) {
             qrBtn.addEventListener("click", () => {
                 if (!activeModalRow) return;
-                cfgModal.close();
+                closeDialog(cfgModal, { immediate: true });
                 openQr(activeModalRow.name, activeModalRow.link);
             });
         }
@@ -355,9 +359,17 @@ export function mountConfigs(deps) {
             [t("cfg_raw_uri"), r.link, "ph-link-simple", true],
         ].filter(([, val]) => Boolean(val));
 
-        const compactIndices = fields.map((f, idx) => (f[3] ? -1 : idx)).filter((idx) => idx >= 0);
-        if (compactIndices.length % 2 === 1) {
-            fields[compactIndices[compactIndices.length - 1]][3] = true;
+        // Expand the tail of any odd contiguous run of compact (1-col) tiles so
+        // full-width (col-span-2) rows never leave orphaned half-row gaps.
+        let runLen = 0;
+        for (let idx = 0; idx <= fields.length; idx++) {
+            const isCompact = idx < fields.length && !fields[idx][3];
+            if (isCompact) {
+                runLen++;
+            } else {
+                if (runLen % 2 === 1) fields[idx - 1][3] = true;
+                runLen = 0;
+            }
         }
 
         const fieldsEl = $("#cfg-modal-fields");
@@ -387,9 +399,10 @@ export function mountConfigs(deps) {
 
     function openCfgModal(r) {
         if (!cfgModal) return;
+        if (typeof deps.onCloseMenus === "function") deps.onCloseMenus();
         activeModalRow = r;
         renderCfgModalBody(r);
-        if (!cfgModal.open) cfgModal.showModal();
+        openDialog(cfgModal);
     }
 
     const filtered = () => {

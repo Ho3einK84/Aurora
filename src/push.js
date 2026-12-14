@@ -7,7 +7,7 @@
 import { escapeHtml, escapeAttr } from "./format.js";
 import { locNum, fmtDevicesUnit } from "./i18n.js";
 import { storeGet, storeSet } from "./store.js";
-import { $, $$, setHidden, copyText, toast } from "./ui.js";
+import { $, $$, setHidden, openDialog, closeDialog, copyText, toast } from "./ui.js";
 
 const PROMPT_DISMISS_KEY = "aurora_alerts_prompt_dismissed";
 
@@ -38,7 +38,8 @@ const NOOP_VIEW = {
 
 function isIOSDevice() {
     const ua = navigator.userAgent || "";
-    return /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    const touch = typeof navigator.maxTouchPoints === "number" ? navigator.maxTouchPoints : 0;
+    return /iPhone|iPad|iPod/i.test(ua) || ((/Mac/i.test(ua) || navigator.platform === "MacIntel") && touch > 1);
 }
 
 function isStandalonePWA() {
@@ -195,7 +196,7 @@ export function mountPush({ ctx, state, t, lang, onCloseMenus }) {
         currentSub = null;
         setHidden(btn, true);
         setHidden(promptEl, true);
-        if (modal.open) modal.close();
+        closeDialog(modal, { immediate: true });
         if (notify) toast(t("alerts_err_disabled_server"), "warn");
     }
 
@@ -647,7 +648,7 @@ export function mountPush({ ctx, state, t, lang, onCloseMenus }) {
             });
 
             if (res.status === 403) {
-                try { await sub.unsubscribe(); } catch (_) {}
+                await safeLocalUnsubscribe(sub, reg);
                 handleServerDisabled(true);
                 return;
             }
@@ -701,8 +702,9 @@ export function mountPush({ ctx, state, t, lang, onCloseMenus }) {
                     handleServerDisabled(true);
                     return;
                 }
-                if (res.status === 404) {
+                if (res.status === 404 || res.status === 410) {
                     subscribed = false;
+                    devices = Math.max(0, devices - 1);
                     await safeLocalUnsubscribe(currentSub);
                     currentSub = null;
                     syncHeaderAndPrompt();
@@ -801,14 +803,14 @@ export function mountPush({ ctx, state, t, lang, onCloseMenus }) {
                 toast(t("alerts_err_rate_limit"), "warn");
                 return;
             }
-            if (!res.ok) {
+            if (!res.ok && res.status !== 404 && res.status !== 410) {
                 toast(t("alerts_err_generic"), "error");
                 return;
             }
             await safeLocalUnsubscribe(currentSub);
             currentSub = null;
             subscribed = false;
-            devices = Number(res.data && res.data.devices) || 0;
+            devices = res.ok ? (Number(res.data && res.data.devices) || 0) : Math.max(0, devices - 1);
             toast(t("alerts_disabled_toast"));
         } catch (_) {
             toast(t("alerts_err_generic"), "error");
@@ -839,17 +841,17 @@ export function mountPush({ ctx, state, t, lang, onCloseMenus }) {
         if (serverDisabled) return;
         if (typeof onCloseMenus === "function") onCloseMenus();
         renderModal();
-        if (!modal.open) modal.showModal();
+        openDialog(modal);
     }
 
-    function closeModal() {
-        if (modal.open) modal.close();
+    function closeModal(immediate = false) {
+        closeDialog(modal, { immediate });
     }
 
     /* ------------------------------------------------------------ wiring */
 
     btn.addEventListener("click", openModal);
-    if (modalClose) modalClose.addEventListener("click", closeModal);
+    if (modalClose) modalClose.addEventListener("click", () => closeModal(false));
 
     if (promptCta) {
         promptCta.addEventListener("click", () => {
@@ -878,6 +880,6 @@ export function mountPush({ ctx, state, t, lang, onCloseMenus }) {
         },
         syncLang,
         isSubscribed: () => subscribed,
-        close: closeModal,
+        close: () => closeModal(true),
     };
 }

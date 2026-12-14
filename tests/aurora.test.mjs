@@ -15,13 +15,14 @@ import {
     I18N, locNum, locPct, fmtRelative, fmtDaysUnit, fmtHoursUnit, fmtDevicesUnit, locCountry,
 } from "../src/i18n.js";
 import {
-    parseLinks, configLabel, countryOf, normSearch, protocolBadge, protocolOf,
+    parseLinks, decodeHtmlEntities, configLabel, countryOf, normSearch, protocolBadge, protocolOf,
 } from "../src/configs.js";
 import {
     isOvpnLink, isWgLink, isAwgLink, profileLabel, ovpnLabel, mergeProfiles, rewriteProxyAssetUrl,
 } from "../src/vpn.js";
-import { dateOf, usageValOf, trimPreCreationZeros } from "../src/usage.js";
+import { dateOf, usageValOf, trimPreCreationZeros, resolveUsageAlert } from "../src/usage.js";
 import {
+    parsePanelDate,
     computeNextReset,
     trimCycleZeros,
     computeBurnRate,
@@ -1078,6 +1079,41 @@ test("regression fixes — escapeAttr emojis, parseConfigMeta SNI/Host/Mode, PBK
     assert.equal(trimmed[0].date, "2026-11-26");
     const eff = computeEffectiveDays(unordered, { createdAt: "2026-11-26T00:00:00Z" }, Date.parse("2026-11-26T12:00:00Z"));
     assert.equal(eff, 1);
+
+    // 9. v4.4.2 usage alert thresholds: exact 50% vs over 50% (e.g. 70%) + dynamic {pct} at 80%/90% + rounding alignment
+    const GiB = 1024 ** 3;
+    assert.equal(resolveUsageAlert(49.4 * GiB, 100 * GiB), null);
+    assert.equal(resolveUsageAlert(49.6 * GiB, 100 * GiB)?.key, "usage_alert_50");
+    assert.equal(resolveUsageAlert(50 * GiB, 100 * GiB)?.key, "usage_alert_50");
+    assert.equal(resolveUsageAlert(50.4 * GiB, 100 * GiB)?.key, "usage_alert_50");
+    assert.equal(resolveUsageAlert(50.6 * GiB, 100 * GiB)?.key, "usage_alert_50_over");
+    assert.equal(resolveUsageAlert(51 * GiB, 100 * GiB)?.key, "usage_alert_50_over");
+    assert.equal(resolveUsageAlert(70 * GiB, 100 * GiB)?.key, "usage_alert_50_over");
+    assert.equal(resolveUsageAlert(79.4 * GiB, 100 * GiB)?.key, "usage_alert_50_over");
+    assert.equal(resolveUsageAlert(79.6 * GiB, 100 * GiB)?.key, "usage_alert_80", "79.6% rounds to 80% matching hero ring");
+    assert.equal(resolveUsageAlert(85 * GiB, 100 * GiB)?.pct, 85);
+    assert.equal(resolveUsageAlert(89.4 * GiB, 100 * GiB)?.key, "usage_alert_80");
+    assert.equal(resolveUsageAlert(89.6 * GiB, 100 * GiB)?.key, "usage_alert_90", "89.6% rounds to 90% matching hero ring");
+    assert.equal(resolveUsageAlert(96 * GiB, 100 * GiB)?.pct, 96);
+    assert.equal(resolveUsageAlert(99.6 * GiB, 100 * GiB)?.key, "usage_alert_90", "99.6% caps at 99% until limit reached");
+    assert.equal(resolveUsageAlert(100 * GiB, 100 * GiB)?.key, "usage_alert_100");
+    assert.equal(resolveUsageAlert(10 * GiB, 100 * GiB, "limited")?.key, "usage_alert_100");
+    assert.equal(resolveUsageAlert(50 * GiB, 0), null);
+    assert.ok(I18N.fa.usage_alert_50_over.includes("بیش از نیمی"));
+    for (const lg of ["en", "fa", "ru", "zh"]) {
+        assert.ok(I18N[lg].usage_alert_80.includes("{pct}"), `${lg}.usage_alert_80 must interpolate {pct}`);
+        assert.ok(I18N[lg].usage_alert_90.includes("{pct}"), `${lg}.usage_alert_90 must interpolate {pct}`);
+    }
+
+    // 10. Bare UTC datetimes in dateOf & parsePanelDate (including SQL space separator for Safari)
+    assert.equal(dateOf({ timestamp: "2026-12-14T10:00:00" }).toISOString(), "2026-12-14T10:00:00.000Z");
+    assert.equal(dateOf({ timestamp: "2026-12-14 10:00:00" }).toISOString(), "2026-12-14T10:00:00.000Z");
+    assert.equal(parsePanelDate("2026-12-14 10:00:00").toISOString(), "2026-12-14T10:00:00.000Z");
+
+    // 11. Extended Go HTML entity decoding + GRE CLI newline sanitization
+    assert.equal(decodeHtmlEntities("vless://id@host?a=1&amp;b=&#34;x&#34;&amp;c=&#x27;y&#x27;"), "vless://id@host?a=1&b=\"x\"&c='y'");
+    const greClean = generateGreCli({ server: "1.2.3.4\nrm -rf /", clientAddress: "10.0.0.2/30\r\nevil", mtu: "1476\n", ttl: "64" });
+    assert.ok(!greClean.linux.includes("\n") && !greClean.mikrotik.includes("\n"));
 });
 
 test("static audit — i18n keys, HTML privacy/a11y invariants, CSS modal scroll-lock & hosting/index.php", () => {
@@ -1118,7 +1154,23 @@ test("static audit — i18n keys, HTML privacy/a11y invariants, CSS modal scroll
         assert.ok(match, `Dialog #${modalId} must declare aria-labelledby`);
         assert.ok(distHtml.includes(`id="${match[1]}"`), `Dialog #${modalId} aria-labelledby target #${match[1]} must exist`);
     }
-    assert.match(distHtml, /dialog:modal\{[^}]*overscroll-behavior:contain[^}]*overflow:hidden|dialog:modal\{[^}]*overflow:hidden[^}]*overscroll-behavior:contain/, "Modal scroll-chaining CSS must override DaisyUI overflow:clip");
+    // Modal anti-shake & scroll-containment invariants:
+    // 1. No DaisyUI rootscrolllock / rootscrollgutter (`--page-scroll-lock` shifts desktop layout horizontally on open).
+    assert.doesNotMatch(distHtml, /--page-scroll-lock\s*:/, "rootscrolllock/rootscrollgutter must stay disabled to prevent desktop modal horizontal shake");
+    // 2. <dialog class="modal"> stays `overflow:clip` (not a scroll container → zero mobile showModal focus-scroll shake)
+    //    while backdrop traps background scroll chaining (`overflow:hidden` + `overscroll-behavior:contain`).
+    assert.match(distHtml, /dialog\.modal\{[^}]*overflow:clip/, "dialog.modal must use overflow:clip to prevent mobile bottom-sheet focus-scroll shake");
+    assert.match(distHtml, /dialog\.modal\{[^}]*transition-behavior:allow-discrete/, "dialog.modal must keep transition-behavior:allow-discrete");
+    assert.doesNotMatch(distHtml, /dialog\.modal\{[^}]*transition-behavior:allow-discrete[^}]*\btransition:/, "transition shorthand must never follow transition-behavior:allow-discrete (resets it to normal)");
+    assert.match(distHtml, /dialog\.modal>\.modal-box\{[^}]*(?:transition:translate\b|transition-delay:0s)/, "dialog.modal>.modal-box must reset DaisyUI's 50ms opacity transition-delay");
+    assert.match(distHtml, /dialog\.modal>\.modal-backdrop\{[^}]*(?:overflow:hidden[^}]*overscroll-behavior:contain|overscroll-behavior:contain[^}]*overflow:hidden)/, "Modal backdrop must contain scroll chaining");
+    assert.doesNotMatch(distHtml, /@media\s*\(max-width:\s*639px\)/, "Mobile modal media query must match Tailwind sm (40rem) with no fractional-px gap");
+    // 3. Mobile bottom sheets must NOT cap width with unprefixed max-w-sm / max-w-md (must be sm:max-w-*)
+    const modalBoxTags = srcHtml.match(/<div\b[^>]*class="[^"]*\bmodal-box\b[^"]*"[^>]*>/g) || [];
+    assert.equal(modalBoxTags.length, 5, "Expected 5 modal-box containers");
+    for (const tag of modalBoxTags) {
+        assert.doesNotMatch(tag, /(?:^|[\s"])max-w-(?:sm|md)\b/, `Modal box must use sm:max-w-* so mobile bottom sheets span 100% width: ${tag}`);
+    }
     // RTL alignment invariant: block headings/meta must never put dir="auto" on the block itself (it flips text-start to left in RTL)
     for (const id of ["username", "cfg-modal-title", "app-modal-title", "app-modal-meta"]) {
         const tagRe = new RegExp(`<[^>]+\\bid="${id}"[^>]*>`);
@@ -1141,6 +1193,7 @@ test("static audit — i18n keys, HTML privacy/a11y invariants, CSS modal scroll
     assert.match(phpSrc, /function\s+normalizeHostPort\b/, "Default port normalization in rewriteLocation required");
     assert.match(phpSrc, /strpos\(\$location,\s*'\/\/'\)\s*===\s*0/, "Protocol-relative Location guard required");
     assert.match(phpSrc, /is_array\(\$clientHeaders\)/, "PHP 8 getallheaders() array guard required");
+    assert.match(phpSrc, /'x-forwarded-for',\s*'x-real-ip',\s*'x-forwarded-proto',\s*'x-forwarded-host'/, "Duplicate/spoofed proxy header stripping required");
     try {
         execFileSync("php", ["-l", resolve(ROOT, "hosting/index.php")], { stdio: "pipe" });
     } catch (err) {

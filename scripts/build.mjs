@@ -394,7 +394,7 @@ if (/<\/script/i.test(appsLiteral)) {
 // Brand name: inline as a plain JSON literal inside <head> BEFORE the blocking
 // pref resolver so editing window.AURORA_BRAND in dist/index.html takes effect
 // before first paint with zero theme/RTL flash.
-const brandLiteral = brandJson.trim();
+const brandLiteral = brandJson.trim().replace(/<\//g, "<\\/");
 if (/\{\{|\{%|\{#/.test(brandLiteral)) {
     throw new Error("brand.json contains a template-directive sequence — refusing to inline it.");
 }

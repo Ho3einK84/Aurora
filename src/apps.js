@@ -7,7 +7,7 @@
 import { utf8ToB64, escapeHtml, escapeAttr, fmtBytesStr } from "./format.js";
 import { locNum } from "./i18n.js";
 import { storeGet, storeSet } from "./store.js";
-import { $, $$, setHidden, copyText, toast, flashCopied, scrollTabIntoView } from "./ui.js";
+import { $, $$, setHidden, openDialog, closeDialog, copyText, toast, flashCopied, scrollTabIntoView } from "./ui.js";
 
 const OS_ORDER = ["iOS", "Android", "Windows", "macOS", "Linux"];
 const CACHE_PREFIX = "aurora_gh_rel:";
@@ -816,7 +816,7 @@ export function mountApps(deps) {
         detectArchAsync(detectedArch).then((nextArch) => {
             if (nextArch && nextArch !== detectedArch) {
                 detectedArch = nextArch;
-                if (activeModalApp && modal && modal.open && activeOs === nativeOs) {
+                if (activeModalApp && modal && modal.open && !modal.hasAttribute("data-closing") && activeOs === nativeOs) {
                     renderAppModal(activeModalApp);
                 }
             }
@@ -836,7 +836,7 @@ export function mountApps(deps) {
     const modalBody = $("#app-modal-body");
 
     if (modalClose && modal) {
-        modalClose.addEventListener("click", () => modal.close());
+        modalClose.addEventListener("click", () => closeDialog(modal));
     }
 
     function getGithubProxy() {
@@ -1017,7 +1017,7 @@ export function mountApps(deps) {
         }
         if (modalBadges) {
             const badgeItems = [];
-            if (app.recommended) {
+            if (app.recommended && !(app.xhttp === false && hasXhttp)) {
                 badgeItems.push(`<span class="app-badge app-badge-rec">${escapeHtml(t("app_recommended"))}</span>`);
             }
             if (app.paid) {
@@ -1169,6 +1169,7 @@ export function mountApps(deps) {
                         token === modalRefreshToken &&
                         osAtRender === activeOs &&
                         modal.open &&
+                        !modal.hasAttribute("data-closing") &&
                         activeModalApp === app
                     ) {
                         renderAppModal(app, release);
@@ -1184,7 +1185,7 @@ export function mountApps(deps) {
         activeModalApp = app;
         modalRenderSig = "";
         renderAppModal(app);
-        if (!modal.open) modal.showModal();
+        openDialog(modal);
     }
 
     function renderList() {
@@ -1337,7 +1338,7 @@ export function mountApps(deps) {
             if (rendered) renderList();
         },
         close() {
-            if (modal && modal.open) modal.close();
+            closeDialog(modal, { immediate: true });
         },
     };
 }

@@ -6,12 +6,12 @@
    and base64-injected at runtime so pongo2 never parses this source.
    =========================================================================== */
 
-import { I18N, locNum, locPct, fmtDate, fmtDayMonth, fmtRelative, fmtDaysUnit, fmtHoursUnit } from "./i18n.js";
+import { I18N, locNum, locPct, fmtDate, fmtDayMonth, fmtRelative, fmtDaysUnit, fmtHoursUnit, fmtDevicesUnit } from "./i18n.js";
 import { num, hasValue, clamp, fmtBytes, fmtBytesStr, escapeHtml, escapeAttr, b64ToUtf8 } from "./format.js";
 import { parsePanelDate, computeNextReset } from "./lifecycle.js";
 import { storeGet, storeSet } from "./store.js";
 import {
-    $, $$, setHidden, copyText, toast, flashCopied, flashCopyIcon,
+    $, $$, setHidden, openDialog, closeDialog, copyText, toast, flashCopied, flashCopyIcon,
     animateCount, isAnimatingCount, revealAll, hideSplash, showErrorBanner,
 } from "./ui.js";
 import { parseLinks, mountConfigs } from "./configs.js";
@@ -405,7 +405,7 @@ function renderLangMenu() {
 
 function openLangMenu() {
     if (!$("#theme-list").hidden) closeThemeMenu();
-    closeSubFormatMenu();
+    closeSubFormatMenu(true);
     if (pushView) pushView.close();
     if (appsView) appsView.close();
     setHidden($("#lang-list"), false);
@@ -485,7 +485,7 @@ function renderThemeMenu() {
 
 function openThemeMenu() {
     if (!$("#lang-list").hidden) closeLangMenu();
-    closeSubFormatMenu();
+    closeSubFormatMenu(true);
     if (pushView) pushView.close();
     if (appsView) appsView.close();
     setHidden($("#theme-list"), false);
@@ -891,9 +891,14 @@ function renderCard() {
         setRing(timeFill, Math.round(frac * 100));
         $("#ring-time").classList.toggle("is-urgent", (STATE === "expired" || frac <= 0.1) && !hasNextPlan);
         if (underOneDay) {
-            const hrs = Math.max(1, Math.ceil(remainingSec / 3600));
-            $("#ring-time-val").textContent = locNum(hrs, lang);
-            timeUnit.textContent = fmtHoursUnit(hrs, lang);
+            const hrs = Math.max(1, Math.round(remainingSec / 3600));
+            if (hrs >= 24) {
+                $("#ring-time-val").textContent = locNum(1, lang);
+                timeUnit.textContent = fmtDaysUnit(1, lang);
+            } else {
+                $("#ring-time-val").textContent = locNum(hrs, lang);
+                timeUnit.textContent = fmtHoursUnit(hrs, lang);
+            }
         } else {
             $("#ring-time-val").textContent = locNum(days, lang);
             timeUnit.textContent = fmtDaysUnit(days, lang);
@@ -1057,7 +1062,7 @@ async function openQr(title, text) {
     $("#qr-text").textContent = text;
     const box = $("#qr-box");
     box.innerHTML = `<span class="text-xs text-base-content/50">${escapeHtml(t("qr_loading"))}</span>`;
-    if (!modal.open) modal.showModal();
+    openDialog(modal);
     try {
         const qrSvg = await loadQrSvg();
         if (!modal.open || qrCurrentText !== text) return; // closed or superseded before resolution
@@ -1070,7 +1075,7 @@ async function openQr(title, text) {
 }
 
 function wireQrModal() {
-    $("#qr-close").addEventListener("click", () => $("#qr-modal").close());
+    $("#qr-close").addEventListener("click", () => closeDialog($("#qr-modal")));
     $("#qr-copy").addEventListener("click", async (e) => {
         const btn = e.currentTarget;
         if (await copyText(qrCurrentText)) flashCopied(btn, t);
@@ -1201,7 +1206,8 @@ function renderSubFormatMenu() {
     if (!list || !CTX) return;
     const base = CTX.subUrl.replace(/\/+$/, "");
     const hasXhttp = hasXhttpConfig(CTX.links);
-    const formats = CTX.wgLinks && CTX.wgLinks.length > 0
+    const hasWg = collectVpnProtocols(CTX, lastInfoData).has("wg");
+    const formats = hasWg
         ? [...SUB_FORMATS, { id: "wireguard", label: "WireGuard", suffix: "/wireguard" }]
         : SUB_FORMATS;
 
@@ -1236,15 +1242,14 @@ function renderSubFormatMenu() {
     });
     $$("[data-fmt-qr]", list).forEach((btn) => {
         btn.addEventListener("click", () => {
-            closeSubFormatMenu();
+            closeSubFormatMenu(true);
             openQr(btn.getAttribute("data-fmt-title"), btn.getAttribute("data-fmt-qr"));
         });
     });
 }
 
-function closeSubFormatMenu() {
-    const modal = $("#fmt-modal");
-    if (modal && modal.open) modal.close();
+function closeSubFormatMenu(immediate = false) {
+    closeDialog($("#fmt-modal"), { immediate });
 }
 
 function wireSubFormatMenu() {
@@ -1258,7 +1263,7 @@ function wireSubFormatMenu() {
         if (pushView) pushView.close();
         if (appsView) appsView.close();
         renderSubFormatMenu();
-        if (!modal.open) modal.showModal();
+        openDialog(modal);
     });
     if (closeBtn) closeBtn.addEventListener("click", () => closeSubFormatMenu());
 }
@@ -1272,8 +1277,9 @@ function applyUserInfo(u) {
     if (u.used_traffic != null) CTX.usedTraffic = num(u.used_traffic);
     if (u.lifetime_used_traffic != null) CTX.lifetimeUsed = num(u.lifetime_used_traffic);
     if (u.data_limit !== undefined) {
-        CTX.limitRaw = u.data_limit != null && u.data_limit > 0 ? String(u.data_limit) : "";
-        CTX.dataLimit = num(u.data_limit);
+        const lim = num(u.data_limit);
+        CTX.limitRaw = u.data_limit != null && lim > 0 ? String(u.data_limit) : "";
+        CTX.dataLimit = lim;
     }
     if (u.data_limit_reset_strategy) {
         CTX.resetStrategy = String(u.data_limit_reset_strategy).trim().toLowerCase();
@@ -1296,10 +1302,10 @@ function applyUserInfo(u) {
     if (u.online_count != null) CTX.onlineCount = num(u.online_count);
     if (u.online_at != null) CTX.onlineAt = String(u.online_at).trim();
     if (u.created_at != null) CTX.createdAt = String(u.created_at).trim();
-    if (u.on_hold_expire_duration != null) CTX.onHoldDuration = num(u.on_hold_expire_duration);
-    if (u.ip_limit != null) CTX.ipLimit = num(u.ip_limit);
+    if (u.on_hold_expire_duration !== undefined) CTX.onHoldDuration = num(u.on_hold_expire_duration);
+    if (u.ip_limit !== undefined) CTX.ipLimit = num(u.ip_limit);
     if (u.service_name !== undefined) CTX.serviceName = String(u.service_name || "").trim();
-    if (Array.isArray(u.next_plans)) CTX.nextPlans = u.next_plans;
+    if (u.next_plans !== undefined) CTX.nextPlans = Array.isArray(u.next_plans) ? u.next_plans : [];
 
     STATE = deriveState(CTX);
     renderOnlineBadge();
@@ -1336,6 +1342,7 @@ function fetchSubInfo(force = false) {
                 lastInfoData = data;
                 lastInfoOk = true;
                 if (data && data.user) applyUserInfo(data.user);
+                if ($("#fmt-modal")?.open) renderSubFormatMenu();
                 if (vpnView && typeof vpnView.applyData === "function") vpnView.applyData(data);
                 if (appsView && typeof appsView.setProtocols === "function") {
                     appsView.setProtocols(collectVpnProtocols(CTX, data));
@@ -1431,9 +1438,12 @@ function renderUserDetails() {
 
     if (devCell) {
         if (hasDeviceLimit) {
+            const unit = fmtDevicesUnit(CTX.ipLimit, lang);
             const val = CTX.onlineCount > 0
-                ? `${locNum(CTX.onlineCount, lang)} / ${locNum(CTX.ipLimit, lang)} ${t("devices")}`
-                : `${locNum(CTX.ipLimit, lang)} ${t("devices")}`;
+                ? (lang === "fa"
+                    ? `${locNum(CTX.onlineCount, lang)} از ${locNum(CTX.ipLimit, lang)} ${unit}`
+                    : `${locNum(CTX.onlineCount, lang)} / ${locNum(CTX.ipLimit, lang)} ${unit}`)
+                : `${locNum(CTX.ipLimit, lang)} ${unit}`;
             $("#device-limit-val").textContent = val;
             setHidden(devCell, false);
         } else {
@@ -1485,7 +1495,7 @@ async function init() {
                 onCloseMenus: () => {
                     closeLangMenu();
                     closeThemeMenu();
-                    closeSubFormatMenu();
+                    closeSubFormatMenu(true);
                     if (appsView) appsView.close();
                 },
             });
@@ -1527,6 +1537,10 @@ async function init() {
                 t,
                 lang: () => lang,
                 openQr,
+                onCloseMenus: () => {
+                    closeLangMenu();
+                    closeThemeMenu();
+                },
             });
         } catch (err) { console.error("[aurora] configs failed:", err); }
 
@@ -1625,7 +1639,7 @@ async function init() {
                     onCloseMenus: () => {
                         closeLangMenu();
                         closeThemeMenu();
-                        closeSubFormatMenu();
+                        closeSubFormatMenu(true);
                         if (pushView) pushView.close();
                     },
                 });

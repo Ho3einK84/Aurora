@@ -135,7 +135,7 @@ foreach ($clientHeaders as $name => $value) {
     if ($safeName === '' || in_array($lower, HOP_BY_HOP, true)) {
         continue;
     }
-    if (in_array($lower, ['host', 'content-length', 'accept-encoding', 'expect'], true)) {
+    if (in_array($lower, ['host', 'content-length', 'accept-encoding', 'expect', 'x-forwarded-for', 'x-real-ip', 'x-forwarded-proto', 'x-forwarded-host'], true)) {
         continue;
     }
     $forwardHeaders[] = "$safeName: $safeValue";
@@ -197,7 +197,9 @@ $responseBody = curl_exec($ch);
 $statusCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
 $error = curl_error($ch);
 $errno = curl_errno($ch);
-curl_close($ch);
+if (PHP_VERSION_ID < 80000) {
+    curl_close($ch);
+}
 
 if ($errno) {
     // Log detailed cURL diagnostics server-side; never expose the real backend panel host/IP to visitors.

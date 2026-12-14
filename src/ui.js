@@ -20,6 +20,95 @@ export function setHidden(el, hidden) {
     if (el) el.hidden = !!hidden;
 }
 
+/* -------- top-layer modal open/close (smooth exit fallback for Safari & Firefox) -------- */
+
+let supportsDisplayTransition;
+function canTransitionDisplay() {
+    if (supportsDisplayTransition !== undefined) return supportsDisplayTransition;
+    if (typeof window === "undefined" || !window.CSS || typeof window.CSS.supports !== "function" ||
+        !window.CSS.supports("transition-behavior", "allow-discrete") || !document.body) {
+        return false;
+    }
+    const probe = document.createElement("div");
+    probe.style.cssText = "transition: display 1s allow-discrete !important; display: block;";
+    document.body.appendChild(probe);
+    getComputedStyle(probe).display;
+    probe.style.display = "none";
+    supportsDisplayTransition = getComputedStyle(probe).display === "block";
+    probe.remove();
+    return supportsDisplayTransition;
+}
+
+function supportsTopLayerExit() {
+    return typeof window !== "undefined" &&
+        window.CSS && typeof window.CSS.supports === "function" &&
+        window.CSS.supports("overlay", "auto") &&
+        canTransitionDisplay();
+}
+
+const wiredDialogs = new WeakSet();
+
+function wireDialogExitFallback(modal) {
+    if (!modal || wiredDialogs.has(modal)) return;
+    wiredDialogs.add(modal);
+    modal.addEventListener("cancel", (e) => {
+        if (supportsTopLayerExit() || reduceMotion) return;
+        e.preventDefault();
+        closeDialog(modal);
+    });
+    const backdropForm = modal.querySelector("form.modal-backdrop");
+    if (backdropForm) {
+        backdropForm.addEventListener("submit", (e) => {
+            if (supportsTopLayerExit() || reduceMotion) return;
+            e.preventDefault();
+            closeDialog(modal);
+        });
+    }
+}
+
+export function openDialog(modal) {
+    if (!modal) return;
+    wireDialogExitFallback(modal);
+    modal.removeAttribute("data-closing");
+    if (!modal.open) {
+        modal.showModal();
+    }
+    const box = modal.querySelector(".modal-box");
+    if (box) box.scrollTop = 0;
+}
+
+function rescueToastFrom(modal) {
+    const el = $("#toast");
+    if (!el || !modal || el.parentElement !== modal) return;
+    const nextHost = Array.from(document.querySelectorAll("dialog[open]:not([data-closing])"))
+        .find((d) => d !== modal) || toastHome;
+    if (nextHost && nextHost !== el.parentElement) nextHost.appendChild(el);
+}
+
+export async function closeDialog(modal, { immediate = false } = {}) {
+    if (!modal || !modal.open) return;
+    rescueToastFrom(modal);
+    if (immediate || reduceMotion || supportsTopLayerExit()) {
+        modal.removeAttribute("data-closing");
+        modal.close();
+        return;
+    }
+    if (modal.hasAttribute("data-closing")) return;
+    modal.setAttribute("data-closing", "");
+    const animations = typeof modal.getAnimations === "function"
+        ? modal.getAnimations({ subtree: true })
+        : [];
+    if (animations.length > 0) {
+        await Promise.race([
+            Promise.allSettled(animations.map((a) => a.finished)),
+            new Promise((r) => setTimeout(r, 350)),
+        ]);
+    }
+    if (!modal.hasAttribute("data-closing")) return;
+    modal.removeAttribute("data-closing");
+    if (modal.open) modal.close();
+}
+
 /* -------- clipboard -------- */
 
 export async function copyText(text) {
@@ -60,13 +149,13 @@ export function toast(message, tone = "success") {
         toastDialogListener = true;
         document.addEventListener("close", (e) => {
             if (e.target && e.target.tagName === "DIALOG" && el.parentElement === e.target) {
-                const nextHost = document.querySelector("dialog[open]") || toastHome;
+                const nextHost = document.querySelector("dialog[open]:not([data-closing])") || toastHome;
                 if (nextHost) nextHost.appendChild(el);
             }
         }, true);
     }
-    const openDialog = document.querySelector("dialog[open]");
-    const host = openDialog || toastHome;
+    const activeDialog = document.querySelector("dialog[open]:not([data-closing])");
+    const host = activeDialog || toastHome;
     if (host && el.parentElement !== host) host.appendChild(el);
     const textEl = $("#toast-text", el);
     const iconEl = $("#toast-icon", el);
@@ -128,7 +217,11 @@ export function flashCopied(btn, t) {
 
     const prevIcon = icon ? icon.className : "";
     const prevText = label ? label.textContent : "";
-    if (icon) icon.className = "ph ph-check text-lg text-success";
+    if (icon) {
+        const sizeTokens = prevIcon.match(/\b(?:(?:sm|md|lg):)?text-(?:xs|sm|base|lg|xl)\b/g);
+        const sizeCls = sizeTokens && sizeTokens.length ? sizeTokens.join(" ") : "text-base";
+        icon.className = `ph ph-check shrink-0 ${sizeCls} text-success`;
+    }
     if (label) label.textContent = t("copied");
 
     const restore = () => {

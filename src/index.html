@@ -492,7 +492,7 @@
                 <div class="collapsey-inner">
                     <div class="space-y-3 px-4 pb-4 sm:px-5 sm:pb-5">
                         <div class="flex items-center justify-between gap-2">
-                            <div id="usage-range" role="tablist" aria-label="Usage range"
+                            <div id="usage-range" role="tablist" data-i18n-label="usage_history" aria-label="Usage history"
                                 class="seg-track no-scrollbar overflow-x-auto">
                                 <button id="usage-range-24h" type="button" hidden role="tab" class="range-pill" data-range="1" aria-selected="false" data-i18n="usage_range_24h">24H</button>
                                 <button type="button" role="tab" class="range-pill" data-range="7" aria-selected="false" data-i18n="usage_range_7d">7D</button>
@@ -589,7 +589,7 @@
 
                         <!-- Protocol filter pills (built at runtime) -->
                         <div id="config-filters" hidden class="no-scrollbar mb-3 flex gap-1.5 overflow-x-auto"
-                            role="tablist" aria-label="Filter by protocol"></div>
+                            role="tablist" data-i18n-label="configs" aria-label="Configurations"></div>
 
                         <!-- Bulk-selection bar -->
                         <div id="selection-bar" hidden class="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/25 bg-primary/10 px-3 py-2">
@@ -631,7 +631,7 @@
                     <div class="px-4 pb-4 sm:px-5 sm:pb-5">
                         <!-- Protocol tabs (built at runtime) -->
                         <div id="vpn-tabs" hidden class="no-scrollbar mb-3 flex gap-1.5 overflow-x-auto sm:flex-wrap"
-                            role="tablist" aria-label="VPN protocol"></div>
+                            role="tablist" data-i18n-label="vpn_access" aria-label="VPN Files"></div>
                         <div id="vpn-list" class="space-y-2.5">
                             <div class="aurora-skeleton" style="height:3rem"></div>
                             <div class="aurora-skeleton" style="height:3rem"></div>
@@ -681,7 +681,7 @@
 
         <!-- ============================ QR MODAL ============================ -->
         <dialog id="qr-modal" class="modal modal-bottom sm:modal-middle" aria-labelledby="qr-title">
-            <div class="modal-box modal-glass aurora-scroll max-w-sm rounded-[22px] text-center sm:rounded-[20px]">
+            <div class="modal-box modal-glass aurora-scroll rounded-[22px] text-center sm:max-w-sm sm:rounded-[20px]">
                 <div class="sheet-handle sm:hidden" aria-hidden="true"></div>
                 <h3 id="qr-title" class="mb-1 text-lg font-semibold" dir="auto"></h3>
                 <p id="qr-text" dir="ltr" class="mb-4 truncate font-mono text-[11px] text-base-content/50"></p>
@@ -696,12 +696,12 @@
                     <button id="qr-close" type="button" class="btn btn-ghost glass flex-1 rounded-xl font-medium" data-i18n="close">Close</button>
                 </div>
             </div>
-            <form method="dialog" class="modal-backdrop"><button>close</button></form>
+            <form method="dialog" class="modal-backdrop"><button data-i18n="close">Close</button></form>
         </dialog>
 
         <!-- ======================= SUB FORMATS MODAL ======================= -->
         <dialog id="fmt-modal" class="modal modal-bottom sm:modal-middle" aria-labelledby="fmt-modal-title">
-            <div class="modal-box modal-glass aurora-scroll max-w-sm rounded-[22px] sm:rounded-[20px]">
+            <div class="modal-box modal-glass aurora-scroll rounded-[22px] sm:max-w-sm sm:rounded-[20px]">
                 <div class="sheet-handle sm:hidden" aria-hidden="true"></div>
                 <div class="mb-3 flex items-center justify-between gap-2">
                     <h3 id="fmt-modal-title" class="text-lg font-semibold" data-i18n="sub_formats">Subscription format</h3>
@@ -711,12 +711,12 @@
                 </div>
                 <div id="sub-format-list" class="space-y-2"></div>
             </div>
-            <form method="dialog" class="modal-backdrop"><button>close</button></form>
+            <form method="dialog" class="modal-backdrop"><button data-i18n="close">Close</button></form>
         </dialog>
 
         <!-- ======================== CONFIG DETAILS MODAL ======================== -->
         <dialog id="cfg-modal" class="modal modal-bottom sm:modal-middle" aria-labelledby="cfg-modal-title">
-            <div class="modal-box modal-glass aurora-scroll max-w-md rounded-[22px] sm:rounded-[20px]">
+            <div class="modal-box modal-glass aurora-scroll rounded-[22px] sm:max-w-md sm:rounded-[20px]">
                 <div class="sheet-handle sm:hidden" aria-hidden="true"></div>
                 <div class="mb-3 flex items-center justify-between gap-2">
                     <div class="min-w-0">
@@ -744,12 +744,12 @@
                     <button id="cfg-modal-close" type="button" class="btn btn-ghost glass flex-1 rounded-xl font-medium" data-i18n="close">Close</button>
                 </div>
             </div>
-            <form method="dialog" class="modal-backdrop"><button>close</button></form>
+            <form method="dialog" class="modal-backdrop"><button data-i18n="close">Close</button></form>
         </dialog>
 
         <!-- ========================== APP VERSIONS MODAL ========================== -->
         <dialog id="app-modal" class="modal modal-bottom sm:modal-middle" aria-labelledby="app-modal-title">
-            <div class="modal-box modal-glass aurora-scroll max-w-md rounded-[22px] sm:rounded-[20px]">
+            <div class="modal-box modal-glass aurora-scroll rounded-[22px] sm:max-w-md sm:rounded-[20px]">
                 <div class="sheet-handle sm:hidden" aria-hidden="true"></div>
                 <div class="mb-3.5 flex items-center justify-between gap-2.5">
                     <div class="flex min-w-0 flex-1 items-center gap-2.5">
@@ -768,12 +768,12 @@
                 </div>
                 <div id="app-modal-body" class="space-y-3"></div>
             </div>
-            <form method="dialog" class="modal-backdrop"><button>close</button></form>
+            <form method="dialog" class="modal-backdrop"><button data-i18n="close">Close</button></form>
         </dialog>
 
         <!-- ========================= ALERTS MODAL ========================= -->
         <dialog id="alerts-modal" class="modal modal-bottom sm:modal-middle" aria-labelledby="alerts-modal-title">
-            <div class="modal-box modal-glass aurora-scroll max-w-md rounded-[22px] sm:rounded-[20px]">
+            <div class="modal-box modal-glass aurora-scroll rounded-[22px] sm:max-w-md sm:rounded-[20px]">
                 <div class="sheet-handle sm:hidden" aria-hidden="true"></div>
                 <div class="mb-3.5 flex items-center justify-between gap-2.5">
                     <div class="flex min-w-0 items-center gap-2.5">
@@ -793,7 +793,7 @@
                 </div>
                 <div id="alerts-modal-body" class="space-y-3"></div>
             </div>
-            <form method="dialog" class="modal-backdrop"><button>close</button></form>
+            <form method="dialog" class="modal-backdrop"><button data-i18n="close">Close</button></form>
         </dialog>
 
         <!-- ============================== TOAST ============================== -->

@@ -405,9 +405,16 @@ if brand_name:
     content = re.sub(r'(id="splash-brand"[^>]*>)[^<]+(</p>)', lambda m: f"{m.group(1)}{esc}{m.group(2)}", content)
     content = re.sub(r'(id="brand-name"[^>]*>)[^<]+(</p>)', lambda m: f"{m.group(1)}{esc}{m.group(2)}", content)
 
-if default_theme in ("auroradark", "amoleddark", "auroralight", "rebecca"):
+theme_hexes = {
+    "auroradark": "#080f1b",
+    "amoleddark": "#000000",
+    "auroralight": "#eef3f8",
+    "rebecca": "#101010",
+}
+if default_theme in theme_hexes:
     content = re.sub(r'(<meta\s+name="aurora-default-theme"\s+content=")[^"]*(")', lambda m: f"{m.group(1)}{default_theme}{m.group(2)}", content)
     content = re.sub(r'(<html\b[^>]*\s+data-theme=")[^"]*(")', lambda m: f"{m.group(1)}{default_theme}{m.group(2)}", content)
+    content = re.sub(r'(<meta\s+name="theme-color"\s+content=")[^"]*(")', lambda m: f"{m.group(1)}{theme_hexes[default_theme]}{m.group(2)}", content)
 
 if default_lang in ("en", "fa", "ru", "zh"):
     direction = "rtl" if default_lang == "fa" else "ltr"

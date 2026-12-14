@@ -7,7 +7,7 @@
 import { utf8ToB64, escapeHtml, escapeAttr, fmtBytesStr } from "./format.js";
 import { locNum } from "./i18n.js";
 import { storeGet, storeSet } from "./store.js";
-import { $, $$, setHidden, openDialog, closeDialog, copyText, toast, flashCopied, scrollTabIntoView } from "./ui.js";
+import { $, $$, setHidden, isDialogOpen, openDialog, closeDialog, copyText, toast, flashCopied, scrollTabIntoView } from "./ui.js";
 
 const OS_ORDER = ["iOS", "Android", "Windows", "macOS", "Linux"];
 const CACHE_PREFIX = "aurora_gh_rel:";
@@ -816,7 +816,7 @@ export function mountApps(deps) {
         detectArchAsync(detectedArch).then((nextArch) => {
             if (nextArch && nextArch !== detectedArch) {
                 detectedArch = nextArch;
-                if (activeModalApp && modal && modal.open && !modal.hasAttribute("data-closing") && activeOs === nativeOs) {
+                if (activeModalApp && isDialogOpen(modal) && activeOs === nativeOs) {
                     renderAppModal(activeModalApp);
                 }
             }
@@ -1168,8 +1168,7 @@ export function mountApps(deps) {
                         release &&
                         token === modalRefreshToken &&
                         osAtRender === activeOs &&
-                        modal.open &&
-                        !modal.hasAttribute("data-closing") &&
+                        isDialogOpen(modal) &&
                         activeModalApp === app
                     ) {
                         renderAppModal(app, release);
@@ -1321,7 +1320,7 @@ export function mountApps(deps) {
         rendered = true;
         renderTabs();
         renderList();
-        if (modal && modal.open && activeModalApp) {
+        if (isDialogOpen(modal) && activeModalApp) {
             renderAppModal(activeModalApp);
         }
     }
